@@ -68,12 +68,21 @@ def test_oracle_reads_the_newest_100():
     assert oracle.find("https://careers.oracle.com/en/sites/jobsearch/jobs") == ["eeho.fa.us2.oraclecloud.com/CX_45001"]
 
 
-@pytest.mark.parametrize("number_of_jobs", [0, 1, 99, 100, 101, 230])
-def test_adp_counts_from_1(number_of_jobs):
+def test_oracle_has_no_name_for_a_company_with_many_parts():
+    internet = Internet()
+    parts = [{"Name": "CLBPTS - All Lines of Business"}, {"Name": "Health"}]
+    internet.sites["a.oraclecloud.com"] = lambda request: answer(
+        items=[{"TotalJobsCount": 0, "requisitionList": [], "organizationsFacet": parts}]
+    )
+    assert ask(oracle.company, "a.oraclecloud.com/CX_1", internet) == ""
+
+
+@pytest.mark.parametrize("number_of_jobs", [0, 1, 20, 21, 32, 230])
+def test_adp_counts_from_1_and_sends_20_at_a_time(number_of_jobs):
     internet = Internet()
 
     def site(request):
-        first, most = int(request.url.params["$skip"]), int(request.url.params["$top"])
+        first, most = int(request.url.params["$skip"]), min(int(request.url.params["$top"]), 20)
         numbers = [number for number in range(first, first + most) if 1 <= number <= number_of_jobs]
         jobs = [
             {
@@ -127,7 +136,7 @@ def test_myjobs_asks_for_a_key_first():
         start = int(request.url.params["$skip"])
         jobs = [
             {"reqId": str(n), "publishedJobTitle": "Mechanic", "postingDate": "2026-12-28T10:00:00Z"}
-            for n in range(start, min(start + 100, 130))
+            for n in range(start, min(start + 20, 130))
         ]
         return answer(count=130, jobRequisitions=jobs)
 
@@ -140,6 +149,29 @@ def test_myjobs_asks_for_a_key_first():
         name="CCL Label External Career Site", myJobsToken="secret"
     )
     assert ask(myjobs.company, "cclcareers", internet) == "CCL Label"
+
+
+def test_myjobs_looks_at_the_page_when_the_list_is_empty():
+    internet = Internet()
+    about = {"name": "Acme Logistics", "myJobsToken": "secret", "properties": {"myadpUrl": "https://my.adp.com"}}
+    internet.sites["myjobs.adp.com"] = lambda request: answer(**about)
+    internet.sites["my.adp.com"] = lambda request: answer(count=0, jobRequisitions=[])
+    card = "<li><h3><button>{}</button></h3><button aria-label=Location></button><span>Troy, Michigan, United States</span></li>"
+    pages = [[card.format("DevOps Team Lead"), card.format("Project Manager")], [card.format("Regional Manager")]]
+    internet.drawn["https://myjobs.adp.com/acme/cx/job-listing"] = [f"<ul>{''.join(page)}</ul>" for page in pages]
+    jobs = read(myjobs, "acme", internet)
+    assert [job.title for job in jobs] == ["DevOps Team Lead", "Project Manager", "Regional Manager"]
+    assert jobs[0].place == "Troy, Michigan, United States"
+
+
+def test_a_list_that_ends_too_early_is_a_problem():
+    internet = Internet()
+    internet.sites["myjobs.adp.com"] = lambda request: answer(name="Acme", myJobsToken="secret")
+    internet.sites["my.adp.com"] = lambda request: answer(
+        count=3, jobRequisitions=[{"reqId": "1", "jobTitle": "SRE"}] if request.url.params["$skip"] == "0" else []
+    )
+    with pytest.raises(SourceError, match="only 1 of 3 jobs"):
+        read(myjobs, "acme", internet)
 
 
 def ukg_site(number_of_jobs):
@@ -172,6 +204,16 @@ def test_ukg_finds_the_board_and_reads_the_newest(number_of_jobs, read_jobs):
     assert isinstance(jobs, Newest) == (number_of_jobs > read_jobs)
     if jobs:
         assert jobs[0].place == "Troy, MI"
+
+
+def test_ukg_with_and_without_the_board_in_the_link():
+    internet = Internet()
+    internet.sites["recruiting.ultipro.com"] = ukg_site(2)
+    outcomes, known = add(
+        f"https://recruiting.ultipro.com/ACME/\nhttps://recruiting.ultipro.com/ACME/JobBoard/{GUID}", internet
+    )
+    assert sorted(outcome.added for outcome in outcomes) == [False, True]
+    assert known[0].board == f"recruiting.ultipro.com/ACME/JobBoard/{GUID}"
 
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>

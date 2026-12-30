@@ -246,3 +246,21 @@ def test_old_jobs_that_move_up_are_not_new(tmp_path, dates):
     report = nights.run()
     assert len(report["jobs"]) == 100
     assert report["cut"] == [{"company": "Big", "url": "https://big.com", "new": 100, "or_more": True}]
+
+
+def test_a_web_page_that_shows_more_of_its_list_has_no_new_jobs(tmp_path):
+    """On some days page 2 of a site shows page 1 again. Then only the first jobs are known when it works again."""
+    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+
+    def show(numbers):
+        jobs = [f'<h2><a href="/en/jobs/jr-2026{number:05}/welder">Welder {number}</a></h2>' for number in numbers]
+        nights.internet.sites["cars.com"] = lambda request: httpx.Response(200, html="".join(jobs))
+
+    show(range(20))
+    nights.run()
+    show([7000, *range(20)])
+    assert titles(nights.run()) == [("Cars", "Welder 7000")]
+    show([7000, *range(500)])
+    assert titles(nights.run()) == []
+    show([7001, 7000, *range(500)])
+    assert titles(nights.run()) == [("Cars", "Welder 7001")]

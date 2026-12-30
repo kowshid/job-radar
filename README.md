@@ -3,7 +3,7 @@
 Every night, Job Radar reads a list of career pages and sends an email with the jobs that went live
 that day. It runs on free services only.
 
-**[See last night's jobs](https://YOUR_GITHUB_NAME.github.io/job-radar/)**
+**[See last night's jobs](https://kowshid.github.io/job-radar/)**
 
 ![The web page, here with made-up companies](.github/page.png)
 

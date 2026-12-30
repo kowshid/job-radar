@@ -9,7 +9,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
-from . import adding, clock, config, issues, links, mailer, publish, render
+from . import adding, clock, config, issues, links, mailer, publish, record, render
 from .collect import collect
 from .mailer import Mailbox, MailError
 from .match import place_matches, title_matches
@@ -22,6 +22,7 @@ from .web import Web
 
 LINKS, CONFIG, DATA = Path("links.csv"), Path("config.yml"), Path("data")
 PAGE, SITE = Path("page"), Path("site")
+SEEN = Path("check.zip")
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -33,7 +34,9 @@ def main(arguments: list[str] | None = None) -> int:
         sub.set_defaults(run=run)
         return sub
 
-    command("check", check, "Try links and show the jobs on them. Saves nothing.").add_argument("link", nargs="+")
+    trying = command("check", check, "Try links and show the jobs on them. The list stays as it is.")
+    trying.add_argument("link", nargs="+")
+    trying.add_argument("--save", action="store_true", help=f"also save the pages in {SEEN}, to see why one goes wrong")
     command("add", add, "Add links to links.csv. Without a link, paste a list and press Ctrl-D.").add_argument(
         "link", nargs="*"
     )
@@ -63,24 +66,33 @@ def main(arguments: list[str] | None = None) -> int:
 
 def check(options: argparse.Namespace) -> int:
     settings = config.load(CONFIG)
+    requests = links.parse("\n".join(options.link))
+
+    async def look(request: links.Request, web: Web) -> tuple[adding.Found | None, str]:
+        """What the link is read as, with its jobs, and what went wrong."""
+        found = adding.Found(request.system, request.board) if request.system else None
+        try:
+            found = found or await adding.detect(request.url, web)
+            if found.jobs is None:
+                found.jobs = await SOURCES[found.system].read(found.board or request.url, web)
+        except SourceError as error:
+            return found, str(error)
+        return found, ""
 
     async def run() -> int:
         failed = 0
         async with Web() as web:
-            for request in links.parse("\n".join(options.link)):
-                print(f"\n{request.url}")
-                try:
-                    if request.system:
-                        found = adding.Found(request.system, request.board)
-                    else:
-                        found = await adding.detect(request.url, web)
-                    source = SOURCES[found.system]
-                    print(f"  Read as:   {source.NAME}" + (f" ({found.board})" if found.board else ""))
-                    jobs = found.jobs if found.jobs is not None else await source.read(found.board or request.url, web)
-                except SourceError as error:
-                    print(f"  Problem:   {error}")
+            looking = [asyncio.create_task(look(request, web)) for request in requests]
+            for request, task in zip(requests, looking, strict=True):
+                print(f"\n{request.url}", flush=True)
+                found, problem = await task
+                if found:
+                    print(f"  Read as:   {SOURCES[found.system].NAME}" + (f" ({found.board})" if found.board else ""))
+                if problem:
+                    print(f"  Problem:   {problem}")
                     failed += 1
                     continue
+                jobs = found.jobs
                 newest = max((job.posted for job in jobs if job.posted), default=None)
                 wanted = [job for job in jobs if title_matches(job, settings) and place_matches(job, settings)]
                 total = getattr(jobs, "total", len(jobs))
@@ -91,6 +103,10 @@ def check(options: argparse.Namespace) -> int:
                     print(f"    {job.title}{' - ' + job.place if job.place else ''}")
                 if len(wanted or jobs) > 15:
                     print(f"    and {len(wanted or jobs) - 15} more")
+            if options.save:
+                print("\nSaving the pages", flush=True)
+                await record.save([request.url for request in requests], web, SEEN)
+                print(f"They are in {SEEN.resolve()}")
         return 1 if failed else 0
 
     return asyncio.run(run())
@@ -167,6 +183,7 @@ def run_collect(options: argparse.Namespace) -> int:
         print(f"The report for {day} is already there.")
     else:
         settings, known = config.load(CONFIG), links.load(LINKS)
+        print(f"Reading {count(len(known), 'link')}. A hundred links take 10 minutes or more.", flush=True)
 
         async def run() -> dict:
             async with Web() as web:

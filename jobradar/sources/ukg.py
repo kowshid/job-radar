@@ -21,18 +21,18 @@ def find(text: str) -> list[str]:
     return [f"{company}/JobBoard/{code.lower()}" if code else company for company, code in _LINK.findall(text)]
 
 
-async def _open(board: str, web: Web) -> str:
+async def settle(board: str, web: Web) -> str:
     """A link can leave out the board. Then the site leads to the main one."""
     if "/JobBoard/" not in board:
         address, _ = await web.get_page(f"https://{board}/")
         board = next((found for found in find(address) if "/JobBoard/" in found), "")
         if not board:
             raise SourceError("UKG shows no job board under this link", missing=True)
-    return f"https://{board}"
+    return board
 
 
 async def read(board: str, web: Web) -> list[Job]:
-    address = await _open(board, web)
+    address = f"https://{await settle(board, web)}"
     jobs: dict[str, Job] = {}
     total = 0
     for start in range(0, MOST, PAGE):
@@ -72,7 +72,7 @@ def _place(where: dict) -> str:
 
 
 async def company(board: str, web: Web) -> str:
-    _, page = await web.get_page(await _open(board, web))
+    _, page = await web.get_page(f"https://{await settle(board, web)}")
     name = re.search(r"\"(?:CompanyName|TenantName)\"\s*:\s*\"([^\"]+)\"", page)
     return (
         clean(name[1])

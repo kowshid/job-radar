@@ -143,7 +143,7 @@ class FakeChrome:
     def __init__(self, internet):
         self.internet = internet
 
-    def open(self, address):
+    def open(self, address, answers=None):
         return FakeTab(self.internet, address)
 
     async def close(self):

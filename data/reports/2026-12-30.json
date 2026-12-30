@@ -1,0 +1,2679 @@
+{
+ "day": "2026-12-30",
+ "made_at": "2026-12-30T22:05:18+00:00",
+ "links": 114,
+ "open_jobs": 18537,
+ "quiet_days": 7,
+ "jobs": [
+  {
+   "company": "ABB",
+   "title": "R&D Senior software engineer",
+   "place": "Hyderabad, Telangāna, India",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.abb/global/en/job/JR00053294",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Senior Software Engineer – Agentic AI",
+   "place": "Krakow, Lesser Poland, Poland",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.abb/global/en/job/JR00046197",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "Capgemini",
+   "title": "AI Platform Engineer",
+   "place": "Atlanta, GA, US",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Atlanta%2C-GA-AI-Platform-Engineer-GA-30301/1453480133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "AI Platform Engineer",
+   "place": "Atlanta, GA, US",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Atlanta%2C-GA-AI-Platform-Engineer-GA-30301/1453498633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Angular Full Stack Developer",
+   "place": "New York, NY, US +1 more…",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/New-York%2C-NY-Angular-Full-Stack-Developer-NY-10001/1469890733/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Cloud Platform Engineer",
+   "place": "Utrecht, NL",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Utrecht-Cloud-Platform-Engineer/1444127933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Engenheiro(a) DevOps",
+   "place": "Barueri, BR",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Barueri-Engenheiro%28a%29-DevOps/1469897033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Fullstack .NET-utvikler",
+   "place": "Oslo, NO",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Oslo-Fullstack-_NET-utvikler/1453390133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Fullstack Angular & Java",
+   "place": "Bogota, CO",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Bogota-Fullstack-Angular-&-Java/1469885133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Senior Cloud Engineer",
+   "place": "Oslo, NO",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Oslo-Senior-Cloud-Engineer/1453374033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Software Developer Intern",
+   "place": "MA",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Software-Developer-Intern/1413261533/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Software Engineer",
+   "place": "Casablanca, MA",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://careers.capgemini.com/job/Casablanca-Software-Engineer/1453432533/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Full Stack Application Architect (NJ)",
+   "place": "Pennington, NJ",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://www.experis.com/en/job/422401/full-stack-application-architect-nj-",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Oracle",
+   "title": "Site Reliability Engineer 2",
+   "place": "BUCHAREST, Romania; Romania",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/354911",
+   "link": "https://careers.oracle.com/en/sites/jobsearch/jobs"
+  },
+  {
+   "company": "Oracle",
+   "title": "Software Developer",
+   "place": "Austin, TX, United States",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/355446",
+   "link": "https://careers.oracle.com/en/sites/jobsearch/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software Engineer - Detection Engineering",
+   "place": "Brno, South Moravian, Czech Republic",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8242367003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software Engineer - Detection Engineering",
+   "place": "Czech Republic",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8242366003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software Engineer - Detection Engineering",
+   "place": "Prague, Czech Republic",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8243770003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "Waseyabek Development",
+   "title": "Principal Control Systems Engineer",
+   "place": "Pittsburgh, PA, US",
+   "posted": "2026-12-30",
+   "match": true,
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&jobId=578553",
+   "link": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings"
+  },
+  {
+   "company": "ABB",
+   "title": "Account Manager (m/w/d) Schaltanlagenbau / Gebiet Chemnitz/Plauen/Gera",
+   "place": "Remote, Germany",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00052935",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Analista de Operações de RH Pleno",
+   "place": "São Paulo, São Paulo, Brazil",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053443",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Assembler",
+   "place": "Pinetops, North Carolina, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057796",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Associate Hardware Project Engineer",
+   "place": "Cleveland, Ohio, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00049147",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Associate Project Engineer",
+   "place": "Brno, Jihomoravský kraj, Czechia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00014214",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Associate Project Engineer",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057678",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Associate Project Manager",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00054264",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Automation Senior Specialist",
+   "place": "Krakow, Lesser Poland, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00043201",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Business Analyst",
+   "place": "Taipei City, Taipei City, Taiwan",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057763",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Channel Manager",
+   "place": "São Paulo, São Paulo, Brazil",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057623",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Commissioning Engineer",
+   "place": "Brno, Jihomoravský kraj, Czechia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00040982",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "EL Technical & Design Promotion Specialist",
+   "place": "Buenos Aires, Capital Federal, Argentina",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00052968",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "ELDS Warehouse Internal Logistics Operator",
+   "place": "Mebane, North Carolina, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00055713",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Electrical Engineer-硬件测试工程师",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057289",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Electronic Hardware Engineer",
+   "place": "Bergamo, Bergamo, Italy",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053664",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Environmental & Sustainability Specialist",
+   "place": "Senatobia, Mississippi, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00042122",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Finance Operations Analyst",
+   "place": "San Luis Potosi, San Luis Potosí, Mexico",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057500",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Finance Operations Analyst",
+   "place": "San Luis Potosi, San Luis Potosí, Mexico",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057501",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Functional Analyst SAP Basis",
+   "place": "Cleveland, Ohio, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057499",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Global Key Account Manager & KAM Excellence Lead, ABB Robotics",
+   "place": "Auburn Hills, Michigan, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00052476",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "IS Division Manager",
+   "place": "Helsinki, Uusimaa, Finland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057384",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Junior Test Engineer",
+   "place": "Aleksandrow Lodzki, Lodz, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00050084",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "KP-Asentaja",
+   "place": "Helsinki, Uusimaa, Finland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057712",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Manufacturing Finance Analyst",
+   "place": "San Luis Potosi, San Luis Potosí, Mexico",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057496",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Master Schedule Planner",
+   "place": "Hackettstown, New Jersey, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00050622",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Plastic Case Production Operator- 1st shift",
+   "place": "Pinetops, North Carolina, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057795",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Product Manager",
+   "place": "Nashik, Mahārāshtra, India",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00039738",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Product Marketing Manager & Online Marketing Specialist",
+   "place": "Rotterdam, South Holland, Netherlands",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00054596",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Product Marketing Manager - Switchboards",
+   "place": "Cary, North Carolina, United States of America",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00048571",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Production Engineering Specialist - Traction Division",
+   "place": "Aleksandrow Lodzki, Lodz, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00055970",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Project Engineer",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057668",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Project Manager",
+   "place": "Brno, Jihomoravský kraj, Czechia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00050755",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Project manager",
+   "place": "Brno, Jihomoravský kraj, Czechia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00055141",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Quality Control Specialist",
+   "place": "Aleksandrow Lodzki, Lodz, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057174",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "R&D Associate Project Manager",
+   "place": "Brno, Jihomoravský kraj, Czechia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00049659",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "R&D ETP Engineer",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053626",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "R&D Mechanical Engineer New product development- ABB Motion",
+   "place": "Vaesteras, Vastmanland County, Sweden",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00051558",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "R&D Team Lead",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053867",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Robotics Global Analytics Audit Manager",
+   "place": "Sesto San Giovanni, Milano, Italy",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00048269",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Robotics Technical Trainer",
+   "place": "Sant Quirze del Valles, Barcelona, Spain",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053213",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Sales Engineer – Instrumentation (regions: Małopolskie, Świętokrzyskie and Podkarpackie)",
+   "place": "Krakow, Lesser Poland, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00027670",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Sales Engineer – Instrumentation (regions: Pomorskie, Kujawsko-Pomorskie i Warmińsko-Mazurskie)",
+   "place": "Gdansk, Pomeranian, Poland",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00042870",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Sales Support Engineer, Marine Propulsion",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00057299",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Supplier Quality and Development Engineer",
+   "place": "Estonia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00056292",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "Vertriebsingenieur (m/w/d) KNX – Gebäudeautomation",
+   "place": "Heidelberg, Baden-Wurttemberg, Germany",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00053284",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "ABB",
+   "title": "物流工程师",
+   "place": "Shanghai, Shanghai, China",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.abb/global/en/job/JR00055376",
+   "link": "https://careers.abb/global/en/search-results"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Data Center Chief Engineer",
+   "place": "Wharton, TX, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10638217",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Data Center Facility Operations Manager",
+   "place": "Mineral, VA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639245",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Data Center Project Manager, Critical Projects Implementation",
+   "place": "Ashburn, VA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10638421",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Data Center Technician, ADC InfraOps DCO Tech",
+   "place": "Plain City, OH, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639310",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Data Center Technician, DCC Communities",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10624305",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Delivery Consultant - Storage, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637925",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Delivery Consultant, Storage, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637926",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Delivery Practice Manager, AWS Professional Services, AWSI",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637627",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Inventory Controller, (Warehousing Specialist), AWS Cloud Logistics",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10636985",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Logistics Specialist",
+   "place": "El Segundo, CA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639529",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Manager III, Solutions Architect, GovTech Enterprise ISV",
+   "place": "Arlington, VA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10633786",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Rack Decom Manager I, Data Center Operations, Rack Decommissioning and Migration",
+   "place": "Boardman, OR, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10628885",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Rack Migration Manager I, Data Center Operations, Rack Decommissioning and Migration",
+   "place": "Umatilla, OR, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10628879",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Real Estate Development Manager - Colo, Data Center Supply Solutions",
+   "place": "Seattle, WA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639270",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Senior Consultant Migrations, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637922",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Senior Delivery Consultant - Application Modernization, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637921",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Senior Delivery Consultant - Migrations, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10637924",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Senior Delivery Consultant, Storage, AWS Professional Services",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10635795",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Solutions Architect II, Prototyping team",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639068",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Sr. DC Project Engineer",
+   "place": "Mesa, AZ, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639135",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "Sr. Product Manager - Tech, SMGS Ops - Sales Planning & Policy",
+   "place": "Seattle, WA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10634486",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Amazon Web Services",
+   "title": "UPS Battery Maintenance Technician",
+   "place": "Manassas, VA, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://atoz.amazon/en-us/jobs/job/10639295",
+   "link": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search"
+  },
+  {
+   "company": "Americold",
+   "title": "Forklift Operator",
+   "place": "Compton, CA, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62563",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Americold",
+   "title": "Forklift Operator",
+   "place": "Gainesville, GA, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62564",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Americold",
+   "title": "Forklift Operator",
+   "place": "Rochelle, IL, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62562",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Americold",
+   "title": "Inventory Control Associate",
+   "place": "Vernon, CA, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62521",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Americold",
+   "title": "Shipping & Receiving Associate",
+   "place": "Vernon, CA, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62520",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Americold",
+   "title": "Shipping & Receiving Associate",
+   "place": "Vernon, CA, United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://fa-ewwt-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6001/job/62536",
+   "link": "https://careers.americold.com/jobs"
+  },
+  {
+   "company": "Capgemini",
+   "title": "AI Engineering Manager",
+   "place": "Bydgoszcz, PL +9 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Bydgoszcz-AI-Engineering-Manager/1383237933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "AI-utvecklare/Data Engineer",
+   "place": "Uppsala, SE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Uppsala-AI-utvecklareData-Engineer/1453282733/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Application Development Technical Lead (.NET) - Oil & Gas",
+   "place": "Houston, TX, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Houston%2C-TX-Application-Development-Technical-Lead-%28_NET%29-Oil-&-Gas-TX-77001/1469901233/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Arkitekt - ServiceNow",
+   "place": "Oslo, NO",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Oslo-Arkitekt-ServiceNow/1453434433/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Assistente de NOC Jr",
+   "place": "Araraquara, BR",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Araraquara-Assistente-de-NOC-Jr/1469904233/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Associate Electronics & Semiconductor Technician",
+   "place": "San Francisco, CA, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/San-Francisco%2C-CA-Associate-Electronics-&-Semiconductor-Technician-CA-94101/1424477033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Business Advisor",
+   "place": "Casablanca, MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Casablanca-Business-Advisor/1453419733/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Capgemini Invent - Finance Transformation- Order to Cash - Senior Manager",
+   "place": "Dallas, TX, US +4 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Dallas%2C-TX-Capgemini-Invent-Finance-Transformation-Order-to-Cash-Senior-Manager-TX-75201/1424437833/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Cloud Solution Architect",
+   "place": "Cairo, EG",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Cairo-Cloud-Solution-Architect/1469819033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Contact Center Process Associate",
+   "place": "Manila, PH",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Manila-Contact-Center-Process-Associate/1461342333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Customer Coordination Manager",
+   "place": "Aguascalientes, MX",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Aguascalientes-Customer-Coordination-Manager/1462345633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "EBOM Pilot 1",
+   "place": "MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/EBOM-Pilot-1/1434207333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Engagement Manager - French",
+   "place": "Cairo, EG",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Cairo-Engagement-Manager-French/1469820033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Engineering Manager - AI product",
+   "place": "Bydgoszcz, PL +9 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Bydgoszcz-Engineering-Manager-AI-product/1383280833/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Engineering Recruiter - TA Business Partner",
+   "place": "Burlington, MA, US +1 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Burlington%2C-MA-Engineering-Recruiter-TA-Business-Partner-MA-01803/1469899733/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Enterprise Context Architect",
+   "place": "Dallas, TX, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Dallas%2C-TX-Enterprise-Context-Architect-TX-75201/1462289933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "frog - Managing Consultant, Service & Contact Center Transformation",
+   "place": "Bellevue, WA, US +5 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Bellevue%2C-WA-frog-Managing-Consultant%2C-Service-&-Contact-Center-Transformation-WA-98004/1462333933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Guidewire PM",
+   "place": "Tokyo, JP",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Tokyo-Guidewire-PM/1424122133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Lead Data Scientist",
+   "place": "Brooklyn, NY, US +2 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Brooklyn%2C-NY-Lead-Data-Scientist-NY/1449473233/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Lead Salesforce developer",
+   "place": "San Francisco, CA, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/San-Francisco%2C-CA-Lead-Salesforce-developer-CA-94101/1462372933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Managing Business Advisor",
+   "place": "Casablanca, MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Casablanca-Managing-Business-Advisor/1453402033/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Network Security Engineer",
+   "place": "Katowice, PL +6 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Katowice-Network-Security-Engineer/1453284533/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Network Tower Lead",
+   "place": "Irving, TX, US +2 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Irving%2C-TX-Network-Tower-Lead-TX-75014/1462323633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "NiCE CXOne & Cognigy Implementation Engineer",
+   "place": "London, GB",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/London-NiCE-CXOne-&-Cognigy-Implementation-Engineer/1462131733/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "NiCE Service Designer",
+   "place": "London, GB",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/London-NiCE-Service-Designer/1462151133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Product Owner",
+   "place": "Casablanca, MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Casablanca-Product-Owner/1453410633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Responsable Synthèse masse",
+   "place": "MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Responsable-Synth%C3%A8se-masse/1413526333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Salesforce Business Analyst",
+   "place": "Cairo, EG",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Cairo-Salesforce-Business-Analyst/1453386133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "SAP FICO HANA Consultant",
+   "place": "Bangalore, IN +1 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Bangalore-SAP-FICO-HANA-Consultant/1438264333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Senior Data Scientist",
+   "place": "Lisboa, PT +1 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Lisboa-Senior-Data-Scientist/1240324001/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Senior Mechatronics Engineer",
+   "place": "Dallas, TX, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Dallas%2C-TX-Senior-Mechatronics-Engineer-TX-75201/1424478533/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Senior Power Platform Developer / Technical Lead",
+   "place": "New York, NY, US +1 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/New-York%2C-NY-Senior-Power-Platform-Developer-Technical-Lead-NY-10001/1469894333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Senior Salesforce Developer",
+   "place": "Mississauga, CA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Mississauga-Senior-Salesforce-Developer-ON/1469891633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "SmartCOMM Developer",
+   "place": "New York, NY, US +1 more…",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/New-York%2C-NY-SmartCOMM-Developer-NY-10001/1469889133/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "SOC Analyst",
+   "place": "Austin, TX, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Austin%2C-TX-SOC-Analyst-TX-73301/1462321233/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Software Global Category Lead",
+   "place": "Cairo, EG",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Cairo-Software-Global-Category-Lead/1469837333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Spontanansökan",
+   "place": "Uppsala, SE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Uppsala-Spontanans%C3%B6kan/1453290333/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Systemutvecklare",
+   "place": "Uppsala, SE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Uppsala-Systemutvecklare/1453275233/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Teamcenter PLM Enterprise Architect - AI Enabled",
+   "place": "Atlanta, GA, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Atlanta%2C-GA-Teamcenter-PLM-Enterprise-Architect-AI-Enabled-GA-30301/1461973933/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Tech Lead - Problemlösare",
+   "place": "Uppsala, SE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Uppsala-Tech-Lead-Probleml%C3%B6sare/1453279833/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Technical Consulting Engineer Cisco IOS-XR",
+   "place": "Bogota, CO",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Bogota-Technical-Consulting-Engineer-Cisco-IOS-XR/1469886633/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Capgemini",
+   "title": "Test Automation Engineer",
+   "place": "Uppsala, SE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://careers.capgemini.com/job/Uppsala-Test-Automation-Engineer/1453288533/",
+   "link": "https://careers.capgemini.com/search"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Application Architect / AI Engineer - Agentic AI Solutions",
+   "place": "NJ, TX",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421884/application-architect-ai-engineer-agentic-ai-solutions-nj-tx-x2",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "BeyondTrust Architect",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/416931/beyondtrust-architect",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Critical Environment Electrical Technician 3",
+   "place": "East Point, Georgia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/410315/critical-environment-electrical-technician-3",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Data Center Power Architect",
+   "place": "Dublin, OH",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/418004/data-center-power-architect",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Data Center Technician - Technical IT 2",
+   "place": "Leesburg, VA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/401997/data-center-technician-technical-it-2",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Data Quality Lead (Microsoft Azure / Power BI)",
+   "place": "Farmington, CT",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421180/data-quality-lead-microsoft-azure-power-bi-",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Desktop Support Specialist (Healthcare & White-Glove Support)",
+   "place": "Matawan, New Jersey",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/416248/desktop-support-specialist-healthcare-white-glove-support-",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Digital Manufacturing Engineer",
+   "place": "Nashville, TN",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421863/digital-manufacturing-engineer",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "IT Service Desk Analyst",
+   "place": "Newark, DE",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421938/it-service-desk-analyst-",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Quality Assurance Project Specialist",
+   "place": "Columbus, OH",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421822/quality-assurance-project-specialist",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Quality Engineering Lead (Test Lead)",
+   "place": "Boston, MA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421269/quality-engineering-lead-test-lead-",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Quality Technician",
+   "place": "Hayward, CA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/418061/quality-technician",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Quality Technicican",
+   "place": "Clark, NJ",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/417201/quality-technicican",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Recruiter",
+   "place": "Herndon, VA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/420849/recruiter",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Senior Gen AI Developer with Java x2",
+   "place": "Austin, TX",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/421658/senior-gen-ai-developer-with-java-x2",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Solutions Architect",
+   "place": "Charlotte, NC",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/420998/solutions-architect",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Supplier Quality Engineer - Intermediate",
+   "place": "Little Canada, MN",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/418996/supplier-quality-engineer-intermediate",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Experis IT",
+   "title": "Workday Payroll Solutions Architect",
+   "place": "Birmingham, AL",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.experis.com/en/job/419771/workday-payroll-solutions-architect",
+   "link": "https://www.experis.com/en/search?page=1&searchKeyword=IT"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "1st Shift Warehouse Order Picker",
+   "place": "Shepherdsville, Kentucky",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Shepherdsville-Kentucky/XMLNAME-1st-Shift-Warehouse-Order-Picker_R-60968",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "1st Shift Warehouse Package Handler",
+   "place": "Imperial, Pennsylvania",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Imperial-Pennsylvania/XMLNAME-1st-Shift-Warehouse-Package-Handler_R-61421",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "1st Shift Warehouse Selector",
+   "place": "Imperial, Pennsylvania",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Imperial-Pennsylvania/XMLNAME-1st-Shift-Warehouse-Selector_R-61424",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "2nd Shift Freight Handler",
+   "place": "Imperial, Pennsylvania",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Imperial-Pennsylvania/XMLNAME-2nd-Shift-Freight-Handler_R-61120-1",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "2nd Shift Freight Handler",
+   "place": "Shepherdsville, Kentucky",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Shepherdsville-Kentucky/XMLNAME-2nd-Shift-Fright-Handler_R-60313",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "2nd Shift Warehouse Order Picker",
+   "place": "Shepherdsville, Kentucky",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Shepherdsville-Kentucky/XMLNAME-2nd-Shift-Warehouse-Order-Picker_R-61422",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "2nd Shift Warehouse Package Handler",
+   "place": "Imperial, Pennsylvania",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Imperial-Pennsylvania/XMLNAME-2nd-Shift-Warehouse-Package-Handler_R-61419",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "2nd Shift Warehouse Selector",
+   "place": "Imperial, Pennsylvania",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Imperial-Pennsylvania/XMLNAME-2nd-Shift-Warehouse-Selector_R-61423",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Class 1 Driver (Short Haul) - On Call/Part Time",
+   "place": "Prince George, British Columbia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Prince-George-British-Columbia/Class-1-Driver--Short-Haul----On-Call-Part-Time_R-61449",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Class 1 Local Delivery Driver",
+   "place": "Prince George, British Columbia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Prince-George-British-Columbia/Class-1-Local-Delivery-Driver_R-61448-1",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Full Time Box Truck Delivery Driver",
+   "place": "Thornton, Colorado",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Thornton-Colorado/Full-Time-Box-Truck-Delivery-Driver_R-61389",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Hi-Lo Operator",
+   "place": "Plant City, Florida",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Plant-City-Florida/Hi-Lo-Operator_R-61433",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Part Time Store Associate",
+   "place": "Brandon, Florida",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Brandon-Florida/Part-Time-Store-Associate_R-61425",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Part Time Van Delivery Driver",
+   "place": "Reynoldsburg, Ohio",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Reynoldsburg-Ohio/Part-Time-Van-Delivery-Driver_R-61441",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Receiving Clerk - 2nd Shift",
+   "place": "Kenosha, Wisconsin",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Kenosha-Wisconsin/Receiving-Clerk---2nd-Shift_R-61385-1",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Retail Team Leader",
+   "place": "Warren, Michigan",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Warren-Michigan/Retail-Team-Leader_R-61434",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Service Technician - InnoServ",
+   "place": "Winnipeg, Manitoba",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Winnipeg-Manitoba/Service-Technician---InnoServ_R-61329",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Gordon Food Service",
+   "title": "Warehouse Associate - Nights",
+   "place": "Delta, British Columbia",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://gfs.wd5.myworkdayjobs.com/usjobs-gen-gfs/job/Delta-British-Columbia/Warehouse-Associate---Nights_R-59539",
+   "link": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs"
+  },
+  {
+   "company": "Nordic",
+   "title": "Epic ClinDoc with Stork Sr Analyst",
+   "place": "US - National",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://nordic.wd1.myworkdayjobs.com/Nordic/job/US---National/ClinDoc-Senior-Analyst_R6336",
+   "link": "https://nordic.wd1.myworkdayjobs.com/Nordic"
+  },
+  {
+   "company": "Nordic",
+   "title": "Epic ClinDoc with Stork Sr Analyst",
+   "place": "US - National",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://nordic.wd1.myworkdayjobs.com/Nordic/job/US---National/ClinDoc-Senior-Analyst_R6337",
+   "link": "https://nordic.wd1.myworkdayjobs.com/Nordic"
+  },
+  {
+   "company": "Nordic",
+   "title": "Epic Cupid Senior Application Analyst",
+   "place": "US - National",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://nordic.wd1.myworkdayjobs.com/Nordic/job/US---National/Senior-Application-Analyst---Epic-Cupid_R6332-1",
+   "link": "https://nordic.wd1.myworkdayjobs.com/Nordic"
+  },
+  {
+   "company": "Nordic",
+   "title": "Epic HIM Analyst II",
+   "place": "US - National",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://nordic.wd1.myworkdayjobs.com/Nordic/job/US---National/Analyst-II---HIM_R6327",
+   "link": "https://nordic.wd1.myworkdayjobs.com/Nordic"
+  },
+  {
+   "company": "Oracle",
+   "title": "Senior Sales Executive – Federal Government Healthcare",
+   "place": "United States",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_45001/job/345320",
+   "link": "https://careers.oracle.com/en/sites/jobsearch/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "AI Enablement Engineer",
+   "place": "Tel Aviv-Yafo, Tel Aviv District, Israel",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8243578003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software and Threat Intelligence Engineer - Detection Engineering",
+   "place": "Brno, South Moravian, Czech Republic",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8242363003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software and Threat Intelligence Engineer - Detection Engineering",
+   "place": "Czech Republic",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8242362003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "SentinelOne",
+   "title": "Senior Software and Threat Intelligence Engineer - Detection Engineering",
+   "place": "Prague, Czech Republic",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://www.sentinelone.com/jobs/?gh_jid=8243773003",
+   "link": "https://www.sentinelone.com/jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Animateur cellule (F/H)",
+   "place": "Charmes, France",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Charmes-France/Animateur-cellule--F-H-_JR-20813",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Controls Technician",
+   "place": "Davenport, Iowa",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Davenport-Iowa/Controls-Technician_JR-22056-2",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Controls Technician Apprentice",
+   "place": "Davenport, Iowa",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Davenport-Iowa/Controls-Technician-Apprentice_JR-22055-1",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Customer Sales Associate",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Pelham-AL-3000-County-Road-11/Customer-Sales-Associate_JR-21951",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Service Controller",
+   "place": "Birtley, Dur",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Birtley-Dur/Service-Controller_JR-21982-3",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Service Engineer - Data Center",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Mumbai-Maharashtra/Service-Engineer---Data-Center_JR-22032",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Sr. HVAC Service Technician",
+   "place": "East Syracuse, New York",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/East-Syracuse-New-York/Sr-HVAC-Service-Technician_JR-22058",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Store Team Leader",
+   "place": "",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Pelham-AL-3000-County-Road-11/Store-Team-Leader_JR-21947",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trane Technologies",
+   "title": "Warehouse Technician",
+   "place": "Louisville, Kentucky",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers/job/Louisville-Kentucky/Warehouse-Technican_JR-19208-1",
+   "link": "https://careers.tranetechnologies.com/global/en/digital#jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Armed Safety and Security Officer - Security - Mount Carmel St. Ann's",
+   "place": "Westerville, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00712227",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Armed Safety and Security Officer –Security - Mount Carmel East",
+   "place": "Columbus, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00707599",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Cashier –Full Time - Samaritan Hospital",
+   "place": "Troy, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00703449",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Clinical Dietitian - St. Peter's Health Partners",
+   "place": "Albany, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00650369",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Cook",
+   "place": "Cedar Falls, Iowa, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00698582",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Cook - Full Time - SPARC Guilderland",
+   "place": "Guilderland, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715707",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Diet Clerk",
+   "place": "Westerville, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00712428",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Diet Clerk - Mount Carmel Grove City - Part Time",
+   "place": "Grove City, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00711947",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Diet Clerk - Per Diem - Sunnyview Rehab Hospital",
+   "place": "Schenectady, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00713122",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Diet Clerk FT - Samaritan Hospital - Troy, NY",
+   "place": "Troy, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715651",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Dietary Cook",
+   "place": "Elkader, Iowa, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00704679",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Environmental Services Technician - Mount Carmel",
+   "place": "Dublin, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00705688",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Environmental Services Technician - Mount Carmel",
+   "place": "Dublin, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00701980",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Environmental Specialist-FT-Trinity Health Livingston",
+   "place": "Howell, Michigan, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00708862",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "EVS Technician - Mount Carmel",
+   "place": "Dublin, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00709838",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Facilities Maintenance Supervisor",
+   "place": "Hartford, Connecticut, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715312",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Guest Services Representative",
+   "place": "Silver Spring, Maryland, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715658",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Guest Services Representative",
+   "place": "Silver Spring, Maryland, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715662",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Hospital Customer Service",
+   "place": "Maywood, Illinois, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00691799",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Hospital Customer Service Representative",
+   "place": "Maywood, Illinois, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00711055",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Housekeeper",
+   "place": "Troy, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00715571",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Linen Associate",
+   "place": "Troy, New York, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00703876",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Linen Material Handler-Contingent-Trinity Health Oakland",
+   "place": "Pontiac, Michigan, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00710736",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Linen Material Handler-Contingent-Trinity Health Oakland",
+   "place": "Pontiac, Michigan, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00710739",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Security Officer PT Nights",
+   "place": "Silvis, Illinois, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00693966",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Trinity Health",
+   "title": "Storeroom Clerk - Mount Carmel",
+   "place": "Westerville, Ohio, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.trinity-health.org/job/00711485",
+   "link": "https://jobs.trinity-health.org/c/nonclinical-support-jobs"
+  },
+  {
+   "company": "Viant",
+   "title": "Electromechanical Technician",
+   "place": "Collegeville, PA 19426, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.dayforcehcm.com/en-US/medplast/CANDIDATEPORTAL/jobs/32506",
+   "link": "https://jobs.dayforcehcm.com/en-US/medplast/CANDIDATEPORTAL"
+  },
+  {
+   "company": "Viant",
+   "title": "Quality Inspector",
+   "place": "Indianapolis, IN, USA",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://jobs.dayforcehcm.com/en-US/medplast/CANDIDATEPORTAL/jobs/32511",
+   "link": "https://jobs.dayforcehcm.com/en-US/medplast/CANDIDATEPORTAL"
+  },
+  {
+   "company": "Waseyabek Development",
+   "title": "Electrical Engineer",
+   "place": "Pittsburgh, PA, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&jobId=578552",
+   "link": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings"
+  },
+  {
+   "company": "Waseyabek Development",
+   "title": "Process Engineer",
+   "place": "Otsego, MI, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&jobId=578555",
+   "link": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings"
+  },
+  {
+   "company": "Waseyabek Development",
+   "title": "Senior Management Analyst",
+   "place": "Hill Air Force Base, UT, US",
+   "posted": "2026-12-30",
+   "match": false,
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&jobId=578563",
+   "link": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings"
+  }
+ ],
+ "started": [
+  {
+   "company": "ABB",
+   "url": "https://careers.abb/global/en/search-results",
+   "open_jobs": 1913
+  },
+  {
+   "company": "Acton Institute",
+   "url": "https://www.acton.org/careers",
+   "open_jobs": 2
+  },
+  {
+   "company": "ADAC Automotive",
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=12cbb723-6e95-4b07-a4cb-4f7d1a7c7dfe&ccId=9201555188863_2",
+   "open_jobs": 6
+  },
+  {
+   "company": "Advantage Health Centers",
+   "url": "https://ahcdetroit.org/career-opportunities/",
+   "open_jobs": 41
+  },
+  {
+   "company": "AECOM",
+   "url": "https://aecom.jobs/locations/usa/jobs/",
+   "open_jobs": 7
+  },
+  {
+   "company": "Amazon Web Services",
+   "url": "https://atoz.amazon/en-us/jobs/teams/amazon-web-services#jobs-search",
+   "open_jobs": 201
+  },
+  {
+   "company": "Americold",
+   "url": "https://careers.americold.com/jobs",
+   "open_jobs": 171
+  },
+  {
+   "company": "Amlogix",
+   "url": "https://www.amlogix.com/current-openings.php",
+   "open_jobs": 0
+  },
+  {
+   "company": "Angstrom USA",
+   "url": "https://angstrom-usa.com/careers/search.php",
+   "open_jobs": 5
+  },
+  {
+   "company": "ARKK Technologies",
+   "url": "https://arkktechnologies.com/careersdetails.html",
+   "open_jobs": 7
+  },
+  {
+   "company": "Array of Engineers",
+   "url": "https://www.arrayofengineers.com/careers",
+   "open_jobs": 2
+  },
+  {
+   "company": "Ascential Technologies",
+   "url": "https://www.ascentialtech.com/careers/#jobs",
+   "open_jobs": 52
+  },
+  {
+   "company": "Atlassian",
+   "url": "https://www.atlassian.com/company/careers/all-jobs",
+   "open_jobs": 201
+  },
+  {
+   "company": "Baudville Brands",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883d07beb3be7017bf4edce340354",
+   "open_jobs": 1
+  },
+  {
+   "company": "BDO USA",
+   "url": "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+   "open_jobs": 605
+  },
+  {
+   "company": "BDO USA CX_1001",
+   "url": "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+   "open_jobs": 44
+  },
+  {
+   "company": "BENTELER",
+   "url": "https://career.benteler.jobs/go/All-Jobs/3197201/",
+   "open_jobs": 132
+  },
+  {
+   "company": "Bethany Christian Services",
+   "url": "https://recruiting2.ultipro.com/BET1001BTHCS/JobBoard/855728a0-f315-46e7-8c3d-e7994a0f4190",
+   "open_jobs": 90
+  },
+  {
+   "company": "BEUMER Group",
+   "url": "https://www.beumergroup.com/careers/jobs/",
+   "open_jobs": 30
+  },
+  {
+   "company": "Bravo LT",
+   "url": "https://www.bravolt.com/careers",
+   "open_jobs": 8
+  },
+  {
+   "company": "Calvin University",
+   "url": "https://calvin.wd5.myworkdayjobs.com/CalvinUniversityCareers",
+   "open_jobs": 38
+  },
+  {
+   "company": "Capgemini",
+   "url": "https://careers.capgemini.com/search",
+   "open_jobs": 1698
+  },
+  {
+   "company": "Capital One",
+   "url": "https://www.capitalonecareers.com/search-jobs",
+   "open_jobs": 1812
+  },
+  {
+   "company": "CCL Label",
+   "url": "https://myjobs.adp.com/cclcareers/cx",
+   "open_jobs": 10
+  },
+  {
+   "company": "CleanBotix",
+   "url": "https://www.clean-botix.com/careers",
+   "open_jobs": 3
+  },
+  {
+   "company": "Cognizant",
+   "url": "https://careers.cognizant.com/us-en/jobs",
+   "open_jobs": 10
+  },
+  {
+   "company": "Compunnel",
+   "url": "https://www.compunnel.com/job-search/",
+   "open_jobs": 1
+  },
+  {
+   "company": "Corewell Health",
+   "url": "https://spectrumhealth.wd5.myworkdayjobs.com/CorewellHealthCareers/",
+   "open_jobs": 2074
+  },
+  {
+   "company": "Corium Innovations",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883c68ab5129a018af0ce6e851cab",
+   "open_jobs": 9
+  },
+  {
+   "company": "Deloitte",
+   "url": "https://apply.deloitte.com/en_US/careers/SearchJobs",
+   "open_jobs": 1383
+  },
+  {
+   "company": "Digital Scripts",
+   "url": "http://www.digitalscriptsinc.com/careers.html",
+   "open_jobs": 0
+  },
+  {
+   "company": "Dwelling Place of Grand Rapids",
+   "url": "https://recruiting.paylocity.com/Recruiting/Jobs/All/86880df0-a6f4-4d29-8f23-fdf9f7b1eb3d/Dwelling-Place-of-Grand-Rapids",
+   "open_jobs": 3
+  },
+  {
+   "company": "EIA Tech",
+   "url": "https://eiatechinc.com/careersdetails.html",
+   "open_jobs": 17
+  },
+  {
+   "company": "Everlasting Fabric",
+   "url": "https://everlastingfabric.com/pages/careers",
+   "open_jobs": 41
+  },
+  {
+   "company": "Experis IT",
+   "url": "https://www.experis.com/en/search?page=1&searchKeyword=IT",
+   "open_jobs": 100
+  },
+  {
+   "company": "FABCO",
+   "url": "https://www.paycomonline.net/v4/ats/web.php/portal/B59C5F87A48D2D9624B4B72CFF199927/career-page",
+   "open_jobs": 22
+  },
+  {
+   "company": "Fiona Solutions",
+   "url": "https://www.fionasolutions.com/careers/",
+   "open_jobs": 6
+  },
+  {
+   "company": "Forthright Technology Partners",
+   "url": "https://www.forthright.com/careers/",
+   "open_jobs": 11
+  },
+  {
+   "company": "General Motors",
+   "url": "https://search-careers.gm.com/en/jobs/",
+   "open_jobs": 20
+  },
+  {
+   "company": "Gine Tech Labs",
+   "url": "https://ginetechlabs.com/career/",
+   "open_jobs": 0
+  },
+  {
+   "company": "Gordon Food Service",
+   "url": "https://gfs.wd5.myworkdayjobs.com/en-US/usjobs-gen-gfs",
+   "open_jobs": 622
+  },
+  {
+   "company": "Grand River Aseptic Manufacturing",
+   "url": "https://recruiting.paylocity.com/Recruiting/Jobs/All/50a5f7f9-7920-4046-930d-1e894861c202/Grand-River-Aseptic-Manufacturing",
+   "open_jobs": 17
+  },
+  {
+   "company": "Grand Valley State University",
+   "url": "https://gvsu.wd1.myworkdayjobs.com/careers",
+   "open_jobs": 21
+  },
+  {
+   "company": "Hireskil",
+   "url": "https://staging.hireskil.com/careers",
+   "open_jobs": 289
+  },
+  {
+   "company": "HTC Global Services",
+   "url": "https://www.htcinc.com/careers-job-listing-us/",
+   "open_jobs": 4
+  },
+  {
+   "company": "IBM",
+   "url": "https://www.ibm.com/careers/search",
+   "open_jobs": 300
+  },
+  {
+   "company": "iLogicTek Technologies",
+   "url": "https://www.ilogictek.com/careers.html",
+   "open_jobs": 21
+  },
+  {
+   "company": "Immersive Structural Technologies",
+   "url": "https://talents.vaia.com/companies/immersive-structural-technologies-llc/",
+   "open_jobs": 0
+  },
+  {
+   "company": "Infinite Computer Solutions",
+   "url": "https://careers.infinite.com/TGNewUI/Search/Home/Home?partnerid=26656&siteid=5008#home",
+   "open_jobs": 10
+  },
+  {
+   "company": "Infotech",
+   "url": "https://recruiting.ultipro.com/INF1010INFT/JobBoard/a1f626ce-9a88-4c30-86ee-6562ee8ea030/?q=&o=postedDateDesc",
+   "open_jobs": 7
+  },
+  {
+   "company": "Initech Global",
+   "url": "https://initechglobal.com/current-opportunities/",
+   "open_jobs": 1
+  },
+  {
+   "company": "IT Resources",
+   "url": "https://jobs.itresourcescorp.com/",
+   "open_jobs": 3
+  },
+  {
+   "company": "ITProFound",
+   "url": "https://careers.itprofound.com/jobs/Careers",
+   "open_jobs": 6
+  },
+  {
+   "company": "Ivish Networks",
+   "url": "https://ivishnetworks.com/careers/",
+   "open_jobs": 2
+  },
+  {
+   "company": "Kforce",
+   "url": "https://www.kforce.com/find-work/search-jobs/",
+   "open_jobs": 25
+  },
+  {
+   "company": "Knape & Vogt",
+   "url": "https://knapeandvogt.com/pages/careers",
+   "open_jobs": 8
+  },
+  {
+   "company": "Kodeva",
+   "url": "https://kodeva.com/careers.php",
+   "open_jobs": 8
+  },
+  {
+   "company": "L&T Technology Services",
+   "url": "https://www.ltts.com/careers/americas",
+   "open_jobs": 4
+  },
+  {
+   "company": "LaborLess",
+   "url": "https://laborless.io/public/petitioner/4RY1z9RB/",
+   "open_jobs": 0
+  },
+  {
+   "company": "Learnbeyond Consulting",
+   "url": "https://learnbeyondconsulting.com/company-overview/careers/",
+   "open_jobs": 22
+  },
+  {
+   "company": "Life at Alliance",
+   "url": "https://lifeatalliance.com/open-positions/",
+   "open_jobs": 132
+  },
+  {
+   "company": "Makcats",
+   "url": "https://www.makcats.com/job-openings.html",
+   "open_jobs": 3
+  },
+  {
+   "company": "Maner Costerisan",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883c686c422980186f0ea943b1a9a",
+   "open_jobs": 6
+  },
+  {
+   "company": "Medtronic US",
+   "url": "https://medtronic.wd1.myworkdayjobs.com/en-US/MedtronicCareers/?locationCountry=bc33aa3152ec42d4995f4791a106ed09",
+   "open_jobs": 194
+  },
+  {
+   "company": "Meijer internships",
+   "url": "https://jobs.meijer.com/jobs/?&filter[category]=College+Intern",
+   "open_jobs": 16
+  },
+  {
+   "company": "Meijer IT",
+   "url": "https://jobs.meijer.com/jobs/?&filter[category]=Information+Technology",
+   "open_jobs": 3
+  },
+  {
+   "company": "Meridian Soft Solutions",
+   "url": "https://meridiansoftsol.com/careers",
+   "open_jobs": 5
+  },
+  {
+   "company": "Millennium Software and Staffing",
+   "url": "https://www.webmsi.com/careers",
+   "open_jobs": 0
+  },
+  {
+   "company": "Miller Johnson",
+   "url": "https://millerjohnson-apply.viglobalcloud.com/viRecruitSelfApply/RecDefault.aspx",
+   "open_jobs": 13
+  },
+  {
+   "company": "Modjeski and Masters",
+   "url": "https://www.paycomonline.net/v4/ats/web.php/portal/BF658002A0129305455F6888202B70D5/career-page",
+   "open_jobs": 42
+  },
+  {
+   "company": "N-K Manufacturing Technologies",
+   "url": "https://nkmfgtech.isolvedhire.com/jobs/",
+   "open_jobs": 0
+  },
+  {
+   "company": "Nordic",
+   "url": "https://nordic.wd1.myworkdayjobs.com/Nordic",
+   "open_jobs": 167
+  },
+  {
+   "company": "Northpointe Bank",
+   "url": "https://northpointe.exacthire.com/All_Open_Jobs_at_All_Locations",
+   "open_jobs": 6
+  },
+  {
+   "company": "Novozen Healthcare",
+   "url": "https://www.novozen.com/careers",
+   "open_jobs": 0
+  },
+  {
+   "company": "Oracle",
+   "url": "https://careers.oracle.com/en/sites/jobsearch/jobs",
+   "open_jobs": 3195
+  },
+  {
+   "company": "Packaging Compliance Labs",
+   "url": "https://pkgcompliance.com/careers-internships/#openPositions",
+   "open_jobs": 11
+  },
+  {
+   "company": "Paylocity",
+   "url": "https://www.paylocity.com/company/careers/product-technology/",
+   "open_jobs": 41
+  },
+  {
+   "company": "Pentangle Tech Services",
+   "url": "https://www.pentangletech.com/career.html",
+   "open_jobs": 1
+  },
+  {
+   "company": "Pioneer Digital Technologies",
+   "url": "https://pioneerdigital.net/careers",
+   "open_jobs": 1
+  },
+  {
+   "company": "Progressive Companies",
+   "url": "https://jobs.dayforcehcm.com/progressiveae/CANDIDATEPORTAL",
+   "open_jobs": 20
+  },
+  {
+   "company": "Roskam Baking Company",
+   "url": "https://roskambakingcompany.wd5.myworkdayjobs.com/Roskam_Careers",
+   "open_jobs": 81
+  },
+  {
+   "company": "ROWE Professional Services Company",
+   "url": "https://www.rowepsc.com/careers/job-opportunities",
+   "open_jobs": 60
+  },
+  {
+   "company": "S4 Consultants",
+   "url": "https://www.s4consultants.com/jobs.asp",
+   "open_jobs": 3
+  },
+  {
+   "company": "Schrill Technologies",
+   "url": "https://www.schrilltech.com/careers/jobs",
+   "open_jobs": 0
+  },
+  {
+   "company": "SentinelOne",
+   "url": "https://www.sentinelone.com/jobs",
+   "open_jobs": 160
+  },
+  {
+   "company": "Shoolin",
+   "url": "https://www.shoolin-inc.com/jobs",
+   "open_jobs": 0
+  },
+  {
+   "company": "Source Infotech",
+   "url": "https://www.sourceinfotech.com/job-listing.html",
+   "open_jobs": 0
+  },
+  {
+   "company": "Sovereign Technologies",
+   "url": "https://sovereigntec.com/careers/",
+   "open_jobs": 65
+  },
+  {
+   "company": "Spectrum Healthcare Partners",
+   "url": "https://spectrumhcp.com/careers/opportunities-at-spectrum/current-job-openings/",
+   "open_jobs": 8
+  },
+  {
+   "company": "SRK Systems",
+   "url": "https://srksystems.com/Current.aspx",
+   "open_jobs": 1
+  },
+  {
+   "company": "Steelcase",
+   "url": "https://careers.smartrecruiters.com/SteelcaseInc",
+   "open_jobs": 28
+  },
+  {
+   "company": "Stenger & Stenger",
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=12227b8b-77fe-4843-a506-856cf6e9b32b&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings",
+   "open_jobs": 7
+  },
+  {
+   "company": "SWBC",
+   "url": "https://swbc.wd1.myworkdayjobs.com/swbccareers",
+   "open_jobs": 74
+  },
+  {
+   "company": "Synergycom",
+   "url": "https://www.synergycom.com/opportunities.php",
+   "open_jobs": 8
+  },
+  {
+   "company": "TechField",
+   "url": "https://www.techfield.com/careers/",
+   "open_jobs": 3
+  },
+  {
+   "company": "TecShaper",
+   "url": "https://tecshaper.com/?page_id=59",
+   "open_jobs": 8
+  },
+  {
+   "company": "TexaSoft",
+   "url": "https://www.texasoftinc.com/careers.html",
+   "open_jobs": 7
+  },
+  {
+   "company": "TGW Logistics",
+   "url": "https://www.tgw-group.com/us/career/jobs/",
+   "open_jobs": 146
+  },
+  {
+   "company": "Toyota Automated Logistics",
+   "url": "https://myjobs.adp.com/talcareers/cx",
+   "open_jobs": 10
+  },
+  {
+   "company": "Trane Technologies",
+   "url": "https://careers.tranetechnologies.com/global/en/digital#jobs",
+   "open_jobs": 1189
+  },
+  {
+   "company": "Trinity Health",
+   "url": "https://jobs.trinity-health.org/c/nonclinical-support-jobs",
+   "open_jobs": 532
+  },
+  {
+   "company": "USM Systems",
+   "url": "https://usmsystems.com/job-openings/",
+   "open_jobs": 5
+  },
+  {
+   "company": "Validation Associates",
+   "url": "https://www.validationassociates.com/careers/openings",
+   "open_jobs": 4
+  },
+  {
+   "company": "Van Andel Institute",
+   "url": "https://vai.wd1.myworkdayjobs.com/VAICareers",
+   "open_jobs": 17
+  },
+  {
+   "company": "VentureSoft Global",
+   "url": "https://venturesoft.ai/careers/",
+   "open_jobs": 11
+  },
+  {
+   "company": "Vernus Technologies",
+   "url": "https://vernustech.com/careers/",
+   "open_jobs": 0
+  },
+  {
+   "company": "Viant",
+   "url": "https://jobs.dayforcehcm.com/en-US/medplast/CANDIDATEPORTAL",
+   "open_jobs": 69
+  },
+  {
+   "company": "Waseyabek Development",
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=5330343c-20f8-4939-818b-05c605dedc1e&ccId=19000101_000001&lang=en_US&selectedMenuKey=CurrentOpenings",
+   "open_jobs": 33
+  },
+  {
+   "company": "WiConnect Global",
+   "url": "https://wiconnectglobal.com/careers/",
+   "open_jobs": 6
+  }
+ ],
+ "quiet": [
+  {
+   "company": "VentureSoft Global",
+   "url": "https://venturesoft.ai/careers/",
+   "days": 392
+  },
+  {
+   "company": "Advantage Health Centers",
+   "url": "https://ahcdetroit.org/career-opportunities/",
+   "days": 215
+  },
+  {
+   "company": "Learnbeyond Consulting",
+   "url": "https://learnbeyondconsulting.com/company-overview/careers/",
+   "days": 210
+  },
+  {
+   "company": "S4 Consultants",
+   "url": "https://www.s4consultants.com/jobs.asp",
+   "days": 177
+  },
+  {
+   "company": "Makcats",
+   "url": "https://www.makcats.com/job-openings.html",
+   "days": 166
+  },
+  {
+   "company": "Fiona Solutions",
+   "url": "https://www.fionasolutions.com/careers/",
+   "days": 154
+  },
+  {
+   "company": "IT Resources",
+   "url": "https://jobs.itresourcescorp.com/",
+   "days": 69
+  },
+  {
+   "company": "Maner Costerisan",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883c686c422980186f0ea943b1a9a",
+   "days": 50
+  },
+  {
+   "company": "CleanBotix",
+   "url": "https://www.clean-botix.com/careers",
+   "days": 44
+  },
+  {
+   "company": "Initech Global",
+   "url": "https://initechglobal.com/current-opportunities/",
+   "days": 44
+  },
+  {
+   "company": "Miller Johnson",
+   "url": "https://millerjohnson-apply.viglobalcloud.com/viRecruitSelfApply/RecDefault.aspx",
+   "days": 29
+  },
+  {
+   "company": "ADAC Automotive",
+   "url": "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=12cbb723-6e95-4b07-a4cb-4f7d1a7c7dfe&ccId=9201555188863_2",
+   "days": 20
+  },
+  {
+   "company": "Baudville Brands",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883d07beb3be7017bf4edce340354",
+   "days": 19
+  },
+  {
+   "company": "Corium Innovations",
+   "url": "https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a7883c68ab5129a018af0ce6e851cab",
+   "days": 16
+  },
+  {
+   "company": "Dwelling Place of Grand Rapids",
+   "url": "https://recruiting.paylocity.com/Recruiting/Jobs/All/86880df0-a6f4-4d29-8f23-fdf9f7b1eb3d/Dwelling-Place-of-Grand-Rapids",
+   "days": 16
+  },
+  {
+   "company": "ITProFound",
+   "url": "https://careers.itprofound.com/jobs/Careers",
+   "days": 15
+  },
+  {
+   "company": "Infotech",
+   "url": "https://recruiting.ultipro.com/INF1010INFT/JobBoard/a1f626ce-9a88-4c30-86ee-6562ee8ea030/?q=&o=postedDateDesc",
+   "days": 14
+  },
+  {
+   "company": "BDO USA CX_1001",
+   "url": "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+   "days": 12
+  },
+  {
+   "company": "Calvin University",
+   "url": "https://calvin.wd5.myworkdayjobs.com/CalvinUniversityCareers",
+   "days": 12
+  },
+  {
+   "company": "Hireskil",
+   "url": "https://staging.hireskil.com/careers",
+   "days": 12
+  },
+  {
+   "company": "Roskam Baking Company",
+   "url": "https://roskambakingcompany.wd5.myworkdayjobs.com/Roskam_Careers",
+   "days": 9
+  },
+  {
+   "company": "Ascential Technologies",
+   "url": "https://www.ascentialtech.com/careers/#jobs",
+   "days": 8
+  }
+ ],
+ "problems": [
+  {
+   "company": "Cornerstone University",
+   "url": "https://www.cornerstone.edu/about/employment/employment-applications/",
+   "problem": "the site refused the request (403)"
+  },
+  {
+   "company": "ECQR",
+   "url": "https://ecqrinc.com/Careers.aspx",
+   "problem": "could not connect to the site"
+  },
+  {
+   "company": "ITC Infotech",
+   "url": "https://jobs.itcinfotech.com/itcinfotech/jobslist",
+   "problem": "it needs a browser, but Chrome could not open the page"
+  },
+  {
+   "company": "KION Supply Chain Solutions",
+   "url": "https://kiongroup.wd3.myworkdayjobs.com/KION_SCS",
+   "problem": "the site asked for fewer requests (429)"
+  },
+  {
+   "company": "Tesla",
+   "url": "https://www.tesla.com/careers/search/?site=US",
+   "problem": "the site refused the request (403)"
+  }
+ ],
+ "most_per_site": 100,
+ "cut": [],
+ "sent": {},
+ "done": false
+}

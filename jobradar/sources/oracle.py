@@ -66,5 +66,6 @@ def _place(item: dict) -> str:
 
 
 async def company(board: str, web: Web) -> str:
+    """Large companies have many parts here. Then none of them is the name of the whole."""
     groups = (await _search(board, 1, web)).get("organizationsFacet") or []
-    return clean(groups[0].get("Name")) if groups else ""
+    return clean(groups[0].get("Name")) if len(groups) == 1 else ""

@@ -18,6 +18,7 @@ from pathlib import Path
 from .models import Job, Newest
 
 KEEP_GONE = 30  # days to remember a job that was taken down, in case it comes back
+MANY = 50  # so many jobs at once on a web page can mean that more of its list came into view
 KEEP_REPORTS = 30  # days
 
 
@@ -144,7 +145,11 @@ class Store:
 
 
 def compare(
-    saved: dict[str, Saved] | None, jobs: list[Job], day: date, last_ok: date | None = None
+    saved: dict[str, Saved] | None,
+    jobs: list[Job],
+    day: date,
+    last_ok: date | None = None,
+    web_page: bool = False,
 ) -> tuple[list[Job], dict[str, Saved]]:
     """Return the jobs that are new, and the updated memory.
 
@@ -154,17 +159,24 @@ def compare(
     When only the newest jobs of a long list were read, old ones move up into view as others are
     taken down. Those are not new: they are dated before the last reading, or stand below every
     job that is known already.
+
+    An ordinary web page can show only the start of its list for a while, for example when its link
+    to page 2 is broken. If it suddenly has far more jobs than before, only those with a recent date
+    are new.
     """
     first_time = saved is None
     memory = dict(saved or {})
     bottom = max((place for place, job in enumerate(jobs) if job.id in memory), default=len(jobs))
+    longer = web_page and sum(job.id not in memory for job in jobs) > max(MANY, len(memory))
 
     def is_new(place: int, job: Job) -> bool:
         if first_time:
             return bool(job.posted and job.posted >= day)
-        if not isinstance(jobs, Newest):
+        if not longer and not isinstance(jobs, Newest):
             return True
-        return job.posted >= last_ok - timedelta(days=1) if job.posted and last_ok else place < bottom
+        if job.posted and last_ok:
+            return job.posted >= last_ok - timedelta(days=1)
+        return place < bottom and not longer
 
     new = []
     for place, job in enumerate(jobs):

@@ -1,4 +1,4 @@
-"""ADP Workforce Now: 100 jobs a page, read to the last page. It counts jobs from 1, not from 0."""
+"""ADP Workforce Now. It sends at most 20 jobs at a time, and counts them from 1, not from 0."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from ..text import clean, utc_day
 from ..web import Web, all_of
 
 NAME = "ADP"
-PAGE = 100
+MOST = 100  # to ask for, in case it sends more one day
 SITE = "https://workforcenow.adp.com/mascsr/default"
 API = SITE + "/careercenter/public/events/staffing/v1"
 
@@ -34,7 +34,7 @@ def _codes(board: str) -> str:
 
 
 async def _page(board: str, start: int, web: Web) -> dict:
-    data = await web.get_json(f"{API}/job-requisitions?{_codes(board)}&locale=en_US&$top={PAGE}&$skip={start}")
+    data = await web.get_json(f"{API}/job-requisitions?{_codes(board)}&locale=en_US&$top={MOST}&$skip={start}")
     if not isinstance(data, dict) or not isinstance(data.get("jobRequisitions"), list):
         raise SourceError("ADP sent an unexpected answer")
     return data
@@ -43,7 +43,8 @@ async def _page(board: str, start: int, web: Web) -> dict:
 async def read(board: str, web: Web) -> list[Job]:
     first = await _page(board, 1, web)
     total = int((first.get("meta") or {}).get("totalNumber") or 0)
-    rest = await all_of(_page(board, start, web) for start in range(1 + PAGE, total + 1, PAGE))
+    size = len(first["jobRequisitions"]) or MOST
+    rest = await all_of(_page(board, start, web) for start in range(1 + size, total + 1, size))
     items = [item for page in (first, *rest) for item in page["jobRequisitions"]]
     if len(items) < total:
         raise SourceError(f"only {len(items)} of {total} jobs could be read")

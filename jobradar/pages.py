@@ -31,6 +31,7 @@ ENOUGH = 3  # with this many links to jobs, titles without such a link don't cou
 
 _SKIPPED = set("script style noscript template svg head nav footer select textarea object".split())
 _INLINE = set("a abbr b bdi big cite code em font i label mark q s small span strong sub sup time u wbr button".split())
+_HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 _ICONS = re.compile("[\ue000-\uf8ff\u200b-\u200f\ufeff]")
 
 
@@ -97,6 +98,7 @@ class Spot:
     url: str = ""
     rest: str = ""  # what else the line says
     kind: str = ""  # how it is written, such as "h3" or "li"
+    is_link: bool = False  # the title itself leads to `url`, and not a button near it
     again: list[Spot] = field(default_factory=list)  # other places on the page that name the same job
 
 
@@ -156,8 +158,13 @@ def _lines(html: str, address: str) -> list[Line]:
     def walk(box: Box) -> None:
         box.start = len(lines)
         run: list[Box | str] = []
+        together = _is_one_title(box)
         for part in box.parts:
-            if isinstance(part, str) or (part.tag in _INLINE and all(inner.tag in _INLINE for inner in part.inside())):
+            if (
+                together
+                or isinstance(part, str)
+                or (part.tag in _INLINE and all(inner.tag in _INLINE for inner in part.inside()))
+            ):
                 run.append(part)
                 continue
             close(box, run)
@@ -168,6 +175,25 @@ def _lines(html: str, address: str) -> list[Line]:
 
     walk(root)
     return lines
+
+
+def _is_one_title(box: Box) -> bool:
+    """Whether a heading only has a <br> in it to look nice, as in "Senior Software<br>Engineer"."""
+    if box.tag not in _HEADINGS or not any(inner.tag == "br" for inner in box.inside()):
+        return False
+    if any(inner.tag not in _INLINE and inner.tag != "br" for inner in box.inside()):
+        return False
+    pieces = [""]
+    stack: list[Box | str] = [box]
+    while stack:
+        part = stack.pop()
+        if isinstance(part, str):
+            pieces[-1] += part
+        elif part.tag == "br":
+            pieces.append("")
+        else:
+            stack.extend(reversed(part.parts))
+    return bool(split_title(" ".join(pieces))[0]) and not any(split_title(piece)[0] for piece in pieces)
 
 
 def _simplify(html: str, address: str) -> tuple[Box, str]:
@@ -228,7 +254,7 @@ def _titles(lines: list[Line]) -> list[Spot]:
             title, rest = _best_title(Box("span", parts=words))
             if title:
                 found = [(title, rest, line.around or (line.links[0][1] if len(line.links) == 1 else ""))]
-        spots += [Spot(title, number, url, rest, line.box.tag) for title, rest, url in found]
+        spots += [Spot(title, number, url, rest, line.box.tag, bool(url)) for title, rest, url in found]
     return spots
 
 
@@ -419,7 +445,7 @@ def _without_menus(spots: list[Spot], lines: list[Line]) -> list[Spot]:
         return linked
 
     def in_menu(spot: Spot) -> bool:
-        if not spot.url or _shape(spot.url) or re.search(r"\.(?:pdf|docx?)\b", spot.url, re.IGNORECASE):
+        if not spot.is_link or _shape(spot.url) or re.search(r"\.(?:pdf|docx?)\b", spot.url, re.IGNORECASE):
             return False
         for box in lines[spot.line].box.above():
             beside = [link.text() for link in box.inside() if link.href]

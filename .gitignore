@@ -4,6 +4,7 @@ __pycache__/
 .idea/
 .env
 preview.html
+check.zip
 site/
 my-links.txt
 timer/node_modules/

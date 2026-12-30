@@ -12,6 +12,7 @@ and what it has of these:
     find_in_page(address, page)   the board, for systems that run on the company's own address. It may
                                   guess, because a board only counts when it can be read
     company(board, web)           the company's name, or "" if the system doesn't say
+    settle(board, web)            the full name of a board, when links can leave out a part of it
     details(job, board, web)      fill in a job's place and day, if the list left them out
 """
 

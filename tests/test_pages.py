@@ -137,6 +137,19 @@ def test_a_table():
     ]
 
 
+def test_a_heading_that_breaks_over_two_lines():
+    assert summary("heading-in-two-lines") == [
+        ("Senior Software Engineer", "Grand Rapids, MI", ""),
+        ("Electrical Engineer", "Grand Rapids, MI", ""),
+        ("Test Technician", "Holland, MI", ""),
+    ]
+
+
+def test_an_old_page_where_tables_hold_everything():
+    """The menu is in the same table as the job, and a button far from the title says "Submit Resume"."""
+    assert [job.title for job in jobs_on("layout-in-tables")] == ["Software Engineer"]
+
+
 def test_a_page_without_jobs():
     assert jobs_on("no-jobs") == []
 

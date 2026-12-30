@@ -202,7 +202,16 @@ async def company(board: str, web: Web) -> str:
     title = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
     name = clean(unescape(title[1])) if title else ""
     name = re.sub(r"^(careers|jobs|search for jobs)( at| with)?\b|\b(careers|jobs|career site)$", "", name, flags=re.I)
-    return name.strip(" -|:")
+    return name.strip(" -|:") or await _employer(board, web)
+
+
+async def _employer(board: str, web: Web) -> str:
+    """Most sites only name the company in the record of a job, sometimes after a number, as in "100 Acme, Inc."."""
+    site = open_site(board)
+    for job in (await _page(site, site.filters, 0, web)).jobs.values():
+        data = await web.get_json(site.api + job.url.removeprefix(site.home))
+        return re.sub(r"^[\W\d_]+", "", clean((data.get("hiringOrganization") or {}).get("name")))
+    return ""
 
 
 async def details(job: Job, board: str, web: Web) -> None:

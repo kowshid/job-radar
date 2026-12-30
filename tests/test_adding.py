@@ -1,12 +1,13 @@
 import asyncio
 import socket
 from datetime import date
+from zipfile import ZipFile
 
 import httpx
 import pytest
 
 from fake_sites import Internet
-from jobradar import adding, links
+from jobradar import adding, cli, links
 
 TODAY = date(2026, 12, 29)
 
@@ -161,6 +162,26 @@ def test_a_board_that_only_shows_up_in_a_browser():
     assert (known[0].system, known[0].board) == ("greenhouse", "acmelabs")
 
 
+def test_a_link_with_a_filter_only_stands_for_those_jobs():
+    """Meijer's page shows the IT jobs. The Workday board that it also mentions has the jobs in its stores."""
+    internet = Internet()
+    internet.add_workday("meijer").post(1, "Cashier")
+    board = '<a href="https://meijer.wd5.myworkdayjobs.com/Careers">Hourly jobs</a>'
+    internet.sites["jobs.meijer.com"] = lambda request: httpx.Response(200, html=FOUR_JOBS + board)
+    links = "https://jobs.meijer.com/jobs/?&filter[category]=Information+Technology"
+    links += "\nhttps://jobs.meijer.com/jobs/?&filter[category]=College+Intern"
+    outcomes, known = add(links, internet)
+    assert [outcome.added for outcome in outcomes] == [True, True]
+    assert [(link.system, link.board) for link in known] == [("page", ""), ("page", "")]
+
+    _, known = add("https://jobs.meijer.com/jobs/", internet)
+    assert known[0].board == "meijer.wd5.myworkdayjobs.com/Careers"
+
+    internet.sites["jobs.meijer.com"] = lambda request: httpx.Response(200, html=board)
+    _, known = add("https://jobs.meijer.com/jobs/?keyword=devops", internet)  # better too many jobs than none
+    assert known[0].board == "meijer.wd5.myworkdayjobs.com/Careers"
+
+
 def test_a_board_without_jobs_does_not_hide_the_jobs_on_the_page():
     """Some pages still mention a hiring system that the company stopped using."""
     internet = Internet()
@@ -219,10 +240,32 @@ def test_tells_each_result_as_soon_as_it_is_there():
         ),
         ("https://recruitingbypaycor.com/career/x?clientId=8a78", "8a7883c686c4", "recruitingbypaycor.com 8a7883c6"),
         ("https://jobs.lever.co/acme-labs", "acme-labs", "Acme Labs"),
+        ("https://career.acme.jobs/go/All-Jobs/3197201/", "", "Acme"),
+        ("https://careers.acme/global/en/search-results", "", "Acme"),
+        ("https://www.acme.co.uk/careers", "", "Acme"),
     ],
 )
 def test_names_of_last_resort(url, board, name):
     assert adding.name_from_address(url, board) == name
+
+
+@pytest.mark.parametrize(
+    "words, name",
+    [
+        ("Welcome to S4 Consultants", "S4 Consultants"),
+        ("Search Jobs at Infinite Computer Solutions", "Infinite Computer Solutions"),
+        ("General Motors Careers", "General Motors"),
+        ("Experis Job Openings", "Experis"),
+        ("Hireskil ATS Portal", "Hireskil"),
+        ("Pioneer Digital Technologies.", "Pioneer Digital Technologies"),
+        ("Steelcase Inc.", "Steelcase Inc."),
+        ("BDO USA, P.C.", "BDO USA, P.C."),
+        ("Careers", ""),
+        ("", ""),
+    ],
+)
+def test_names_without_the_words_around_them(words, name):
+    assert adding.tidy_name(words) == name
 
 
 def test_words_before_a_link_are_its_name():
@@ -258,3 +301,27 @@ def test_list_edited_by_hand(tmp_path):
     first, second = links.load(path)
     assert (first.company, first.system) == ("smith", "lever")
     assert second.system == "unknown"
+
+
+def test_the_check_command(monkeypatch, capsys, tmp_path):
+    internet = Internet()
+    internet.add_page("https://www.acmelabs.com/careers", FOUR_JOBS)
+    internet.add_workday()
+    monkeypatch.setattr(cli, "Web", internet.web)
+    monkeypatch.setattr(cli, "SEEN", tmp_path / "check.zip")
+    addresses = [
+        "https://gone.example/jobs",
+        "https://www.acmelabs.com/careers",
+        "https://acme.wd5.myworkdayjobs.com/Jobs",
+    ]
+    assert cli.main(["check", "--save", *addresses]) == 1
+    gone, page, board, saved = capsys.readouterr().out.strip().split("\n\n")
+    assert gone.startswith(addresses[0]) and "Problem:" in gone
+    assert page.startswith(addresses[1]) and "Read as:   web page\n  Open jobs: 4\n" in page
+    assert (
+        board.startswith(addresses[2])
+        and "Read as:   Workday (acme.wd5.myworkdayjobs.com/Jobs)\n  Open jobs: 0\n" in board
+    )
+    assert str(tmp_path) in saved
+    with ZipFile(tmp_path / "check.zip") as file:
+        assert file.read("02-www.acmelabs.com/page.html").decode() == FOUR_JOBS

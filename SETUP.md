@@ -184,5 +184,6 @@ timer stays far below the limits of Cloudflare's free plan.
   then `gh workflow run page.yml`.
 - **A company under "Could not check".** The reason is next to it. If it stays there for days, run
   `python -m jobradar check LINK` on your Mac. If that works, the site refuses GitHub's servers.
-- **A page shows the wrong jobs, or none.** `python -m jobradar check LINK` lists what it finds. If
-  the page moves its jobs to another system, remove the link and add it again.
+- **A page shows the wrong jobs, or none.** `python -m jobradar check LINK` lists what it finds. With
+  `--save` it also puts the page in `check.zip`, the way the program sees it. That helps to find out
+  why. If a company moved its jobs to another system, remove the link and add it again.

@@ -1,11 +1,14 @@
-"""One test with the real Chrome, on a page that draws its jobs with a script. Skipped where there is no Chrome."""
+"""Tests with the real Chrome, on pages that draw their jobs with a script. Skipped where there is no Chrome."""
 
 import asyncio
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from zipfile import ZipFile
 
 import pytest
 
+from jobradar import record
 from jobradar.chrome import NO_CHROME
 from jobradar.models import SourceError
 from jobradar.sources import chrome
@@ -34,6 +37,17 @@ PAGES = {
 <script>setTimeout(() => location.replace("/frame"), 3000)</script>""",
     "/stuck": "<h2>Software Engineer</h2><script>setTimeout(() => { while (true); }, 1000)</script>",
     "/closed": "<title>Just a moment...</title><p>Verify you are human</p>",
+    "/loads": """<ul></ul><button>Load more</button><script>
+  document.cookie = "visitor=7";
+  const load = async (page, options) => {
+    const answer = await fetch("/list.json?page=" + page, { headers: { key: "abc" }, ...options });
+    document.querySelector("ul").innerHTML += (await answer.json()).map(job => `<li>${job}</li>`).join("");
+  };
+  load(1);
+  document.querySelector("button").onclick = () => load(2, { method: "POST", body: "more" });
+</script>""",
+    "/list.json?page=1": '["Data Analyst"]',
+    "/list.json?page=2": '["Data Engineer"]',
 }
 
 
@@ -43,9 +57,11 @@ def site():
         def do_GET(self):
             page = PAGES.get(self.path)
             self.send_response(200 if page else 403)
-            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Type", "application/json" if ".json" in self.path else "text/html")
             self.end_headers()
             self.wfile.write((page or "No").encode())
+
+        do_POST = do_GET
 
         def log_message(self, *_):
             pass
@@ -103,3 +119,24 @@ def test_a_page_that_never_ends(site, monkeypatch):
 def test_a_site_that_says_no(site):
     with pytest.raises(SourceError, match="refused the request"):
         read(f"{site}/private")
+
+
+def test_saves_what_the_program_sees(site, tmp_path):
+    async def run():
+        async with Web(pause=0) as web:
+            await record.save([f"{site}/loads", f"{site}/private"], web, tmp_path / "check.zip")
+
+    asyncio.run(run())
+    page, closed = (f"{number}-{site.removeprefix('http://')}/" for number in ("01", "02"))
+    with ZipFile(tmp_path / "check.zip") as file:
+        files = {name: file.read(name).decode() for name in file.namelist()}
+    if NO_CHROME in files[page + "notes.txt"]:
+        pytest.skip("there is no Chrome here")
+    assert files[page + "page.html"].startswith("<ul></ul>")
+    assert "<li>Data Analyst</li>" in files[page + "chrome-1.html"]
+    assert "<li>Data Engineer</li>" in files[page + "more-1.html"]
+    first, second = json.loads(files[page + "data.json"])
+    assert (first["question"], first["answer"]) == (f"GET {site}/list.json?page=1", '["Data Analyst"]')
+    assert (second["question"], second["body"]) == (f"POST {site}/list.json?page=2", "more")
+    assert second["headers"]["key"] == "abc" and "cookie" not in second["headers"]
+    assert files[closed + "notes.txt"].count("refused the request") == 2

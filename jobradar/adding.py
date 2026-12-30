@@ -6,9 +6,11 @@ import asyncio
 import re
 from collections import Counter
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
 from html import unescape
+from urllib.parse import parse_qsl, urlsplit
 
 from . import pages
 from .chrome import NO_CHROME
@@ -19,6 +21,9 @@ from .text import count
 from .web import Web
 
 AT_ONCE = 10
+
+# Names in an address that say which jobs to show, as in ?filter[category]=IT or ?keyword=devops
+_FILTER = re.compile(r"filter|categor|keyword|search|query|^q$|location|country|department|team|job_?type", re.I)
 
 
 @dataclass
@@ -50,10 +55,13 @@ async def detect(url: str, web: Web) -> Found:
     except NoConnection as error:  # maybe only because its certificate is set up badly, which browsers can handle
         no_connection, address, page = error, url, ""
     tried: dict[tuple[str, str], list[Job] | None] = {}
-    if found := await _through_boards(_boards(address, page), tried, web):
-        return found
-    if board := await greenhouse.find_through_job(page, web):
-        return Found("greenhouse", board)
+    # A board has all jobs of a company, and maybe even of another part of it. A link with a filter asks for some.
+    filtered = any(_FILTER.search(name) for name, _ in parse_qsl(urlsplit(url).query))
+    if not filtered:
+        if found := await _through_boards(_boards(address, page), tried, web):
+            return found
+        if board := await greenhouse.find_through_job(page, web):
+            return Found("greenhouse", board)
 
     as_page = await _try_to_read("page", url, web) or [] if page else []
     try:
@@ -63,19 +71,20 @@ async def detect(url: str, web: Web) -> Found:
         if no_connection:
             raise no_connection from None
         if not as_page:
-            raise (
-                error if str(error) == NO_CHROME else SourceError(f"it needs a browser, and in Chrome {error}")
-            ) from None
+            raise error if str(error) == NO_CHROME else SourceError(f"it needs a browser, but {error}") from None
         frames = []
     # In a browser, a page can load a board from somewhere else.
     boards = [board for frame in frames for board in _boards(*frame)]
-    if found := await _through_boards(boards, tried, web):
+    if not filtered and (found := await _through_boards(boards, tried, web)):
         return found
     if empty := next((board for board, jobs in tried.items() if jobs is not None), None):
         if not as_page:
             return Found(*empty, [])
 
     in_chrome = await _try_to_read("chrome", url, web) or [] if frames else []
+    if filtered and not as_page and not in_chrome:
+        if found := await _through_boards([*_boards(address, page), *boards], tried, web):
+            return found
     if not frames or as_page and len(in_chrome) <= len(as_page) * 1.3:
         return Found("page", "", as_page, pages.company(page, address))
     return Found("chrome", "", in_chrome, pages.company(frames[0][1], frames[0][0]))
@@ -161,6 +170,9 @@ async def _look_at(request: Request, links: list[Link], today: date, web: Web) -
         link = Link(request.company or name_from_address(url), url, UNKNOWN, "", today.isoformat())
         return Outcome(url, True, f"Saved {link.company}, but {error}. It is tried again every night.", link, False)
 
+    if can(found.system, "settle"):
+        with suppress(SourceError):  # reading it will tell what is wrong
+            found.board = await SOURCES[found.system].settle(found.board, web)
     link = Link(request.company, url, found.system, found.board, today.isoformat())
     if known := _find(link, links):
         return Outcome(url, False, f"Already on the list as {known.company}.", known)
@@ -175,18 +187,23 @@ async def _look_at(request: Request, links: list[Link], today: date, web: Web) -
         if error.missing:
             return Outcome(url, False, f"Not added: {error}.")
         note, readable = f"the first check failed because {error}", False
-    link.company = link.company or found.company or await _ask_for_name(link, web)
+    link.company = link.company or tidy_name(found.company) or await _ask_for_name(link, web)
     return Outcome(url, True, f"Added {link.company} ({source.NAME}, {note}).", link, readable)
 
 
 async def _ask_for_name(link: Link, web: Web) -> str:
     name = ""
     if can(link.system, "company"):
-        try:
-            name = await SOURCES[link.system].company(link.where, web)
-        except Exception:  # a name is easy to change later
-            pass
+        with suppress(Exception):  # a name is easy to change later
+            name = tidy_name(await SOURCES[link.system].company(link.where, web))
     return name or name_from_address(link.url, link.board)
+
+
+def tidy_name(name: str) -> str:
+    """Only the company: "Welcome to Acme Careers" becomes "Acme"."""
+    name = re.sub(r"(?i)^(?:welcome to|(?:search |view )?(?:jobs|careers|openings) (?:at|with))\s+", "", name.strip())
+    name = re.sub(r"(?i)\W*\b(?:(?:ats|jobs?|careers?) )?(?:careers?|jobs?|openings|portal|site|board)\W*$", "", name)
+    return name if name.endswith((" Inc.", " Co.", " Corp.", " Ltd.", " P.C.")) else name.rstrip(" .,:|-")
 
 
 def _find(link: Link, links: list[Link]) -> Link | None:
@@ -196,14 +213,16 @@ def _find(link: Link, links: list[Link]) -> Link | None:
     return None
 
 
+_NOT_THE_NAME = set("www career careers job jobs apply talent talents recruiting work co com org net".split())
+
+
 def name_from_address(url: str, board: str = "") -> str:
     """A last resort: "https://careers.acme-labs.com/jobs" becomes "Acme Labs"."""
     name = board.split("/")[1 if "ultipro" in board and "/" in board else 0].removeprefix("eu:")
     if re.search(r"\d.*\d.*\d", name):  # a code, not a name
         name = f"{url.split('//')[-1].split('/')[0]} {name[:8]}"
     elif not name or "." in name:
-        parts = [
-            part for part in url.split("//")[-1].split("/")[0].split(".") if part not in ("www", "careers", "jobs")
-        ]
-        name = parts[0] if "myworkday" in url or len(parts) < 2 else parts[-2]
+        parts = url.split("//")[-1].split("/")[0].split(".")
+        named = [part for part in parts[:-1] if part not in _NOT_THE_NAME] or parts[-1:]
+        name = named[0 if "myworkday" in url else -1]
     return name if " " in name else name.replace("-", " ").replace("_", " ").title()

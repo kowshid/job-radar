@@ -99,8 +99,8 @@ class Chrome:
             raise SourceError(NO_CHROME)
 
     @asynccontextmanager
-    async def open(self, address: str) -> AsyncIterator[Tab]:
-        """Use it as `async with chrome.open(address) as tab:`."""
+    async def open(self, address: str, answers: list | None = None) -> AsyncIterator[Tab]:
+        """Use it as `async with chrome.open(address) as tab:`. Everything the page loads is added to `answers`."""
         async with self._tabs:
             browser = await self._start()
             try:
@@ -108,6 +108,8 @@ class Chrome:
                     page = await browser.new_page(locale="en-US")
                     try:
                         tab = Tab(page)
+                        if answers is not None:
+                            page.on("response", answers.append)
                         await tab.go_to(address)
                         yield tab
                     finally:

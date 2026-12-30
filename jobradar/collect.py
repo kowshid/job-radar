@@ -50,7 +50,8 @@ async def collect(links: list[Link], config: Config, store: Store, day: date, we
             problems.append({"company": link.company, "url": link.url, "problem": reading.problem})
             continue
 
-        fresh, memory = compare(store.load_jobs(link.id), reading.jobs, day, state.last_ok)
+        web_page = link.system in ("page", "chrome")
+        fresh, memory = compare(store.load_jobs(link.id), reading.jobs, day, state.last_ok, web_page)
         store.save_jobs(link.id, memory)
         new += [(link, job) for job in _best(fresh, config)]
         # If every job on a partly read list is new, there can be more below it.
