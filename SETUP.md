@@ -112,13 +112,15 @@ email" at 23:57 UTC. If not, `npx wrangler tail` shows what the timer says.
 When the token runs out, make a new one and run the last command again. Until then GitHub's own
 schedule takes over, so the email still comes, but it can be late.
 
-## Add companies later
+## Add and remove companies
 
-**With the form.** [Open it](../../issues/new?template=add-links.yml) in any browser, also on your
-phone. Paste the links, one on each line. About a minute later the form says what happened to each
-of them. A long list takes a few minutes. Forms from other people do nothing.
+**With a form.** There is one to [add companies](../../issues/new?template=add-links.yml) and one to
+[remove companies](../../issues/new?template=remove-companies.yml). They work in any browser, also on
+your phone, and the web page has links to them. Write one company on each line. About a minute later
+the form says what happened to each of them. A long list takes a few minutes. Forms from other
+people do nothing.
 
-**With one click.** This command copies a bookmark that fills in the form for you:
+**With one click.** This command copies a bookmark that fills in the form for adding:
 
 ```
 echo "javascript:void open('https://github.com/$(gh api user --jq .login)/job-radar/issues/new?template=add-links.yml&links='+encodeURIComponent(location.href))" | pbcopy
@@ -127,12 +129,12 @@ echo "javascript:void open('https://github.com/$(gh api user --jq .login)/job-ra
 Make a new bookmark in your browser and paste it as the address. Then click it on any career page.
 
 **In the terminal.** This is the best way for hundreds of links at once. Pull first, because the
-form and the nightly run save here too.
+forms and the nightly run save here too.
 
 ```
 git pull
 python -m jobradar add < ~/more-links.txt
-git commit -am "Add links"
+git commit -am "Add companies"
 git push
 ```
 
@@ -141,9 +143,9 @@ one off the list. Commit and push after that too.
 
 Good to know:
 
-- Job Radar knows 18 hiring systems: Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle,
-  ADP (two kinds), UKG, Paycor, Paylocity, Paycom, Dayforce, isolved, Zoho Recruit, Phenom, Radancy
-  and SuccessFactors.
+- Job Radar knows 20 hiring systems: Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle,
+  ADP (two kinds), UKG, Paycor, Paylocity, Paycom, Dayforce, isolved, Zoho Recruit, Phenom, Radancy,
+  SuccessFactors, BrassRing and Sense.
 - Any other page is read like a person reads it. This can miss a job with an unusual title, and now
   and then it takes something else for a job.
 - A few very large sites (Tesla, Amazon) are only read in part or not at all. For large sites, tick
@@ -158,8 +160,9 @@ Good to know:
 **Who gets the email.** Run `gh secret set SUBSCRIBERS` again, with the full list. GitHub never
 shows the old one.
 
-**Everything else** is in `config.yml`: the job titles that go to the top of the email, the places,
-the number of days before a company counts as quiet, and the most new jobs from one page in one day.
+**Everything else** is in `config.yml`: the job titles that go to the top of the email, the places
+(`[usa]` means anywhere in the US), the number of days before a company counts as quiet, and the most
+new jobs from one page in one day.
 
 That last limit is 100. If a page has more new jobs, the ones that match your titles come first,
 then the newest, and the email says which page had more. Job Radar still reads the whole list of a

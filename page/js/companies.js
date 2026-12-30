@@ -15,8 +15,9 @@ export class Companies {
     const filters = el("div", { className: "filters", role: "group", "aria-label": "Show" }, this.buttons);
     this.node = el("div", {}, el("div", { className: "controls" }, filters, field("Find", this.search)), this.list);
     if (repo) {
-      const form = outside(`https://github.com/${repo}/issues/new?template=add-links.yml`, "Add a company");
-      this.node.append(el("p", { className: "note" }, form, " (only works for the owner of the repo)"));
+      const form = (name, text) => outside(`https://github.com/${repo}/issues/new?template=${name}.yml`, text);
+      const forms = [form("add-links", "Add companies"), " or ", form("remove-companies", "remove companies")];
+      this.node.prepend(el("p", { className: "about" }, forms, ". This only works for the owner of the repo."));
     }
     this.#draw();
   }

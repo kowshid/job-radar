@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from typing import Any
 
 from playwright.async_api import Browser, Error, Page, async_playwright
 from playwright.async_api import TimeoutError as TooSlow
@@ -51,19 +53,56 @@ SORT = """() => {
   return false;
 }"""
 
+# Shows as many jobs at once as the page can, where people can choose between 10, 25 and 50.
+SHOW_MOST = """() => {
+  for (const list of document.querySelectorAll("select")) {
+    const sizes = [...list.options].map(option => /^(?:show )?\\d+(?: per page| results| jobs)?$/i.test(option.text.trim()) ? parseInt(option.text.match(/\\d+/)) : 0);
+    const about = [list.name, list.id, list.getAttribute("aria-label"), list.labels?.[0]?.innerText].join(" ");
+    const most = Math.max(...sizes);
+    if (sizes.length < 2 || Math.min(...sizes) < 5 || most > 500 || /radius|distance|mile|year|month|day/i.test(about)) continue;
+    if (sizes[list.selectedIndex] === most) return false;
+    list.selectedIndex = sizes.indexOf(most);
+    list.dispatchEvent(new Event("input", { bubbles: true }));
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+  return false;
+}"""
+
 # Presses the button for more jobs. `skip` is how many such buttons brought nothing before.
 PRESS = """skip => {
   const words = /^(?:(?:load|show|view|see) more(?: (?:jobs|results|openings|positions|roles|opportunities))?|more (?:jobs|results|openings|positions|listings)|(?:go to |view )?(?:the )?next(?: (?:page|results)\\b.*)?)\\W*$/i;
   const visible = item => item.getClientRects().length > 0 && getComputedStyle(item).visibility !== "hidden";
   const off = item => item.disabled || item.getAttribute("aria-disabled") === "true" || /\\bdisabled\\b/.test(item.className + " " + (item.parentElement?.className ?? ""));
   const names = item => [item.innerText, item.getAttribute("aria-label"), item.title, item.value];
-  const found = [...document.querySelectorAll("button, a, [role=button], input[type=button]")]
-    .filter(item => names(item).some(name => words.test((name ?? "").toString().trim())) && visible(item) && !off(item));
+  const button = "button, a, [role=button], input[type=button]";
+  const works = item => item.matches(button) || (!item.children.length && !item.closest(button) && getComputedStyle(item).cursor === "pointer");
+  const found = [...document.querySelectorAll(button + ", span, div, li, p, label")]
+    .filter(item => names(item).some(name => words.test((name ?? "").toString().trim())) && visible(item) && !off(item) && works(item));
   found.reverse();
   found[skip]?.click();
   return found.length > skip;
 }"""
 
+# Presses the number of a page, where the pages are only a row of numbers.
+TURN_TO = """page => {
+  const says = item => (item.innerText ?? "").trim();
+  const numbers = row => [...row.querySelectorAll("*")].filter(item => !item.children.length && /^\\d+$/.test(says(item))).map(item => Number(says(item)));
+  const found = [...document.querySelectorAll("a, button, li, span, div")].find(item => {
+    if (item.children.length || says(item) !== String(page) || !item.getClientRects().length) return false;
+    const row = item.closest("ul, ol, nav") ?? item.parentElement?.parentElement;
+    const others = row ? numbers(row) : [];
+    return others.length <= 15 && others.includes(page - 1) && others.includes(1);
+  });
+  found?.click();
+  return Boolean(found);
+}"""
+
+# Sends the cookies of the other server along, or not when that server doesn't want them.
+ASK = """async ([address, headers]) => {
+  const ask = (credentials) => fetch(address, { headers, credentials }).then((answer) => answer.json());
+  return ask("include").catch(() => ask("same-origin"));
+}"""
 # Scrolls to the end and says how long the page is now.
 GROW = "() => { scrollTo(0, document.documentElement.scrollHeight); return document.body?.innerText.length ?? 0 }"
 
@@ -117,14 +156,28 @@ class Chrome:
                             await page.close()
             except (TimeoutError, TooSlow):
                 raise SourceError("the page took too long in Chrome") from None
-            except Error:
-                raise SourceError("Chrome could not open the page") from None
+            except Error as error:
+                reason = re.search(r"net::(ERR_\w+)", str(error))  # which of the two hung up, and why
+                raise SourceError("Chrome could not open the page" + (f" ({reason[1]})" if reason else "")) from None
 
 
 class Tab:
     def __init__(self, page: Page):
         self._page = page
+        self._number = 1  # of the page of the list that is shown
+        self._asked: dict = {}  # what the scripts of the page are still waiting for, and since when
         page.set_default_timeout(SECONDS * 1000)
+        page.on("request", self._note)
+        page.on("requestfinished", lambda request: self._asked.pop(request, None))
+        page.on("requestfailed", lambda request: self._asked.pop(request, None))
+
+    def _note(self, request) -> None:
+        if request.resource_type in ("xhr", "fetch"):
+            self._asked[request] = time.monotonic()
+
+    def _is_loading(self) -> bool:
+        """Something that takes very long is probably not the list, but a chat window that waits for a message."""
+        return any(time.monotonic() - since < 6 for since in self._asked.values())
 
     async def go_to(self, address: str) -> None:
         answer = await self._page.goto(address, wait_until="domcontentloaded")
@@ -152,32 +205,46 @@ class Tab:
                     found.append((frame.url, await frame.content()))
         return found
 
-    async def sort_by_date(self) -> bool:
+    async def _try(self, script: str, value: int | None = None) -> bool:
+        """Run a script in the page and in the pages inside it, until it has done something in one of them."""
         for frame in self._page.frames:
             with suppress(Error):
-                if await frame.evaluate(SORT):
+                if await frame.evaluate(script, value):
                     await self._settle()
                     return True
         return False
 
+    async def ask(self, address: str, headers: dict[str, str]) -> Any:
+        """Ask for data from inside the page, the way its own scripts do."""
+        try:
+            return await self._page.evaluate(ASK, [address, headers])
+        except Error:
+            raise SourceError("the page got no answer from its server") from None
+
+    async def sort_by_date(self) -> bool:
+        return await self._try(SORT)
+
+    async def show_most(self) -> bool:
+        return await self._try(SHOW_MOST)
+
     async def press_more(self, skip: int = 0) -> bool:
-        """Press "Next" or "Load more". False when there is no such button."""
-        for frame in self._page.frames:
-            with suppress(Error):
-                if await frame.evaluate(PRESS, skip):
-                    await self._settle(5)
-                    return True
+        """Press "Next" or "Load more", or else the number of the next page. False when there is nothing to press."""
+        if await self._try(PRESS, skip):
+            return True
+        if await self._try(TURN_TO, self._number + 1):
+            self._number += 1
+            return True
         return False
 
-    async def _settle(self, seconds: int = 12) -> None:
-        """Wait until the page stops growing. Some pages load more when they are scrolled down."""
-        with suppress(TooSlow):
-            await self._page.wait_for_load_state("networkidle", timeout=seconds * 1000)
-        size, now = -1, 0
-        for _ in range(8):
+    async def _settle(self) -> None:
+        """Wait until the page has what it asked for and stops growing. Some load more when they are scrolled down."""
+        with suppress(TooSlow):  # this only waits after the first look at a page, not after a button
+            await self._page.wait_for_load_state("networkidle", timeout=12_000)
+        size, now, until = -1, 0, time.monotonic() + 12
+        while time.monotonic() < until:
             with suppress(Error):
                 now = await self._page.evaluate(GROW)
-            if now == size:
+            if now == size and not self._is_loading():
                 return
             size = now
             await self._page.wait_for_timeout(700)

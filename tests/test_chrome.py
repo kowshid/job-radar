@@ -3,7 +3,9 @@
 import asyncio
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 from zipfile import ZipFile
 
 import pytest
@@ -11,7 +13,7 @@ import pytest
 from jobradar import record
 from jobradar.chrome import NO_CHROME
 from jobradar.models import SourceError
-from jobradar.sources import chrome
+from jobradar.sources import chrome, myjobs
 from jobradar.web import Web
 
 PAGES = {
@@ -31,6 +33,34 @@ PAGES = {
 <ul id="jobs"><li><a href="/job/1">Software Engineer 1</a></li></ul><script>
   document.querySelector("#sort").onchange = event =>
     setTimeout(() => (document.querySelector("#jobs").innerHTML = `<li><a href="/job/2">Data Analyst, ${event.target.value} team</a></li>`), 200);
+</script>""",
+    "/numbers": """<select id="radius"><option>10</option><option>50</option></select>
+<select id="size"><option>10</option><option selected>20</option><option>50</option></select>
+<table><tr><td>1</td><td>2</td></tr></table><ul id="jobs"></ul><ul id="pages"><li><span>1</span></li><li><span>2</span></li><li><span>3</span></li></ul>
+<script>
+  let size = 20;
+  const show = page => (document.querySelector("#jobs").innerHTML = [...Array(120).keys()].slice(size * (page - 1), size * page)
+    .map(n => `<li><h3>Software Engineer ${n % 40}</h3></li>`).join(""));
+  document.querySelector("#size").onchange = event => { size = Number(event.target.value); show(1); };
+  document.querySelectorAll("#pages span").forEach(item => (item.onclick = () => setTimeout(() => show(Number(item.innerText)), 100)));
+  show(1);
+</script>""",
+    "/slow": """<h1>8 jobs</h1><ul id="jobs"><li>Software Engineer 0</li></ul><button aria-label="Load more jobs">More</button><script>
+  let shown = 1;
+  document.querySelector("button").onclick = async event => {
+    event.target.disabled = true;
+    await (await fetch("/wait.json?" + shown)).json();
+    document.querySelector("#jobs").insertAdjacentHTML("beforeend", `<li>Software Engineer ${shown++}</li>`);
+    event.target.disabled = shown == 3;
+  };
+</script>""",
+    "/words": """<ul id="jobs"><li>Software Engineer 0</li></ul><p><span id="more" style="cursor: pointer">Load more</span></p>
+<p><span>Load more</span> is what people press</p><script>
+  let shown = 1;
+  document.querySelector("#more").onclick = () => {
+    document.querySelector("#jobs").insertAdjacentHTML("beforeend", `<li>Software Engineer ${shown++}</li>`);
+    if (shown == 4) document.querySelector("#more").remove();
+  };
 </script>""",
     "/empty": "<p>Nothing here</p>",
     "/wait": """<title>One moment, please...</title><p>Please wait while your request is being verified...</p>
@@ -56,6 +86,9 @@ def site():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             page = PAGES.get(self.path)
+            if self.path.startswith("/wait.json"):  # a slow answer
+                time.sleep(2)
+                page = "[]"
             self.send_response(200 if page else 403)
             self.send_header("Content-Type", "application/json" if ".json" in self.path else "text/html")
             self.end_headers()
@@ -94,6 +127,18 @@ def test_reads_what_a_script_draws(site):
 
 def test_asks_for_the_newest_jobs(site):
     assert [job.title for job in read(f"{site}/sorted")] == ["Data Analyst, new team"]
+
+
+def test_turns_to_the_next_number(site):
+    assert len(read(f"{site}/numbers")) == 120
+
+
+def test_waits_for_a_button_that_takes_its_time(site):
+    assert len(read(f"{site}/slow")) == 3
+
+
+def test_presses_words_that_work_like_a_button(site):
+    assert len(read(f"{site}/words")) == 4
 
 
 def test_a_page_without_jobs(site):
@@ -140,3 +185,54 @@ def test_saves_what_the_program_sees(site, tmp_path):
     assert (second["question"], second["body"]) == (f"POST {site}/list.json?page=2", "more")
     assert second["headers"]["key"] == "abc" and "cookie" not in second["headers"]
     assert files[closed + "notes.txt"].count("refused the request") == 2
+
+
+def test_the_page_itself_asks_for_the_list(monkeypatch):
+    """ADP's site can give a program an empty list, and its own page the full one. The list is on another server."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            other_server = f"http://localhost:{self.server.server_port}"
+            if "/career-site/" in self.path:
+                data = {"myJobsToken": "key", "properties": {"myadpUrl": other_server}}
+            elif "/apply-custom-filters" in self.path:
+                own_page = self.headers["Sec-Fetch-Mode"] == "cors" and self.headers["myjobstoken"] == "key"
+                start = int(parse_qs(self.path).get("$skip", ["0"])[0])
+                numbers = range(start, min(start + 10, 33)) if own_page else []
+                jobs = [{"reqId": n, "jobTitle": f"Mechanic {n}"} for n in numbers]
+                data = {"count": 33 if own_page else 0, "jobRequisitions": jobs}
+            else:
+                data = f"""<div>Jobs</div><script>fetch("{other_server}{myjobs.QUESTION}",
+                    {{ headers: {{ myjobstoken: "key", rolecode: "manager" }} }})</script>"""
+            self.answer(data)
+
+        def do_OPTIONS(self):  # Chrome asks first whether it may
+            self.answer({})
+
+        def answer(self, data):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html" if isinstance(data, str) else "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "myjobstoken, rolecode")
+            self.end_headers()
+            self.wfile.write((data if isinstance(data, str) else json.dumps(data)).encode())
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(myjobs, "SITE", f"http://127.0.0.1:{server.server_port}")
+
+    async def run():
+        async with Web(pause=0) as web:
+            return await myjobs.read("acme", web)
+
+    try:
+        assert [job.title for job in asyncio.run(run())] == [f"Mechanic {n}" for n in range(33)]
+    except SourceError as error:
+        if str(error) == NO_CHROME:
+            pytest.skip("there is no Chrome here")
+        raise
+    finally:
+        server.shutdown()

@@ -39,7 +39,7 @@ def test_companies(site):
     assert radar["repo"] == "me/job-radar"
     assert radar["nights"] == [(DAY + timedelta(days=back)).isoformat() for back in range(8, -1, -1)]
     assert [(item["name"], item["state"], item["note"]) for item in radar["companies"]] == [
-        ("Agency", "waiting", "The first check is tonight"),
+        ("Agency", "waiting", "The next nightly run is the first check"),
         ("Custom", "problem", "Could not check: could not connect to the site"),
         ("Hospital", "fine", ""),
         ("Startup", "quiet", "No new job for 10 days"),
@@ -98,4 +98,6 @@ def test_what_people_see(site):
     assert "reads 4 career pages" in jobs
     assert "DevOps Engineer</a>" in jobs and "Hospital <span>1 job</span>" in jobs
     assert "Could not check: could not connect to the site" in companies
-    assert 'href="https://github.com/me/job-radar/issues/new?template=add-links.yml"' in companies
+    for form in ("add-links", "remove-companies"):
+        assert f'href="https://github.com/me/job-radar/issues/new?template={form}.yml"' in companies
+        assert Path(f".github/ISSUE_TEMPLATE/{form}.yml").exists()

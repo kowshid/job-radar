@@ -7,6 +7,7 @@ import copy
 import json
 import random
 import socket
+import time
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Iterable
 from typing import Any
@@ -18,6 +19,7 @@ from .chrome import Chrome
 from .models import NoConnection, SourceError, bad_answer
 
 TRIES = 4
+TRIES_WHEN_ASKED = 7  # when the site itself asks to come back later
 BUSY = {408, 425, 429, 500, 502, 503, 504}
 LONGEST_WAIT = 60  # seconds
 HEADERS = {
@@ -47,6 +49,7 @@ class Web:
         self._total = asyncio.Semaphore(total)
         self._sites: dict[str, asyncio.Semaphore] = defaultdict(lambda: asyncio.Semaphore(per_site))
         self._pause = pause
+        self._quiet: dict[str, float] = {}  # sites that asked for fewer requests, and until when to leave them alone
         self.requests: Counter[str] = Counter()  # how many went to each site
         self.chrome = Chrome()  # starts when it is first needed
 
@@ -88,8 +91,11 @@ class Web:
     async def _send(self, method: str, url: str, **options: Any) -> httpx.Response:
         site = urlsplit(url).netloc.lower()
         problem = SourceError("the site did not answer")
-        for attempt in range(TRIES):
+        tries, attempt = TRIES, 0
+        while True:
             wait = None
+            while (rest := self._quiet.get(site, 0) - time.monotonic()) > 0:
+                await asyncio.sleep(rest)
             try:
                 async with self._sites[site], self._total:
                     self.requests[site] += 1
@@ -111,11 +117,16 @@ class Web:
                 if response.status_code not in BUSY:
                     raise problem
                 wait = _asked_wait(response)
-            if attempt < TRIES - 1:
-                if wait is None:
-                    wait = self._pause * 3**attempt * random.uniform(0.7, 1.3)
-                await asyncio.sleep(wait)
-        raise problem
+                if response.status_code == 429:  # then everything that goes to this site has to wait
+                    wait = wait or min(10 * 2**attempt, LONGEST_WAIT) * self._pause
+                    self._quiet[site] = time.monotonic() + wait
+                    tries = TRIES_WHEN_ASKED
+            attempt += 1
+            if attempt == tries:
+                raise problem
+            if wait is None:
+                wait = self._pause * 3 ** (attempt - 1) * random.uniform(0.7, 1.3)
+            await asyncio.sleep(wait)
 
 
 class Session:

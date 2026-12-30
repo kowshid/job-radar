@@ -1,9 +1,9 @@
-"""Adds links that were sent in with the "Add career links" form on GitHub.
+"""Does what the two forms on GitHub ask for: "Add career links" and "Remove companies".
 
-The form is a GitHub issue. The work is done in two steps, so that nobody is told
+A form is a GitHub issue. The work is done in two steps, so that nobody is told
 "added" before the new list is really saved:
 
-    issues-add      read the open forms, add their links, write down the answers
+    issues-read     read the open forms, change the list, write down the answers
     issues-reply    post the answers and close the forms
 """
 
@@ -20,7 +20,7 @@ from . import adding, links
 from .text import count
 from .web import Web
 
-HEADING = "### Career page links"  # GitHub writes the question above the answer
+ADD, REMOVE = "### Career page links", "### Companies to remove"  # GitHub writes the question above the answer
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 LONGEST = 60_000  # GitHub takes no comments longer than 65,536 characters
 
@@ -43,7 +43,7 @@ class GitHub:
         return [
             issue
             for issue in answer.json()
-            if HEADING in (issue.get("body") or "")
+            if any(question in (issue.get("body") or "") for question in (ADD, REMOVE))
             and "pull_request" not in issue
             and issue.get("author_association") in TRUSTED
         ]
@@ -53,21 +53,23 @@ class GitHub:
         self._client.patch(f"/issues/{number}", json={"state": "closed"}).raise_for_status()
 
 
-def links_text(body: str) -> str:
-    """The part of the form under our question."""
-    answer = body.replace("\r\n", "\n").split(HEADING, 1)[1]
-    return answer.split("\n### ", 1)[0]
+def under(question: str, body: str) -> str:
+    """What was typed under a question of the form."""
+    return body.replace("\r\n", "\n").partition(question)[2].split("\n### ", 1)[0]
 
 
-async def add_from_forms(github: GitHub, links_file: Path, results_file: Path, today: date, web: Web) -> None:
+async def read_forms(github: GitHub, links_file: Path, results_file: Path, today: date, web: Web) -> None:
     known = links.load(links_file)
     results = []
     for issue in github.open_forms():
-        requests = links.parse(links_text(issue["body"]))
-        outcomes = await adding.add(requests, known, today, web)
-        results.append({"number": issue["number"], "text": answer(outcomes)})
-        for outcome in outcomes:
-            print(f"{outcome.url}: {outcome.message}")
+        if ADD in issue["body"]:
+            requests = links.parse(under(ADD, issue["body"]))
+            text = answer(await adding.add(requests, known, today, web))
+        else:
+            companies = [line.strip() for line in under(REMOVE, issue["body"]).splitlines() if line.strip()]
+            text = "\n".join(f"- {company}\n  {links.remove(known, company)}" for company in companies)
+        results.append({"number": issue["number"], "text": text})
+        print(text)
     links.save(links_file, known)
     results_file.write_text(json.dumps(results), encoding="utf-8")
 

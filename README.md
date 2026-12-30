@@ -13,7 +13,7 @@ that day. It runs on free services only.
 - The email arrives at 00:00 UTC. Jobs with a title you look for are at the top. All others are
   counted for each company and listed in the attached file.
 - It says which companies had no new job for 7 days, and which pages could not be read.
-- New companies are added with a form on GitHub, with a bookmark or in the terminal.
+- Companies are added and removed with a form on GitHub or in the terminal.
 
 ## How it works
 
@@ -32,11 +32,12 @@ changed. There is no database and no server.
 
 ## What made it interesting
 
-**Reading any career page.** There are 18 readers for hiring systems, such as Workday, Greenhouse,
+**Reading any career page.** There are 20 readers for hiring systems, such as Workday, Greenhouse,
 Lever, Oracle, ADP and UKG. They ask the system for its list of jobs. All other pages are read the
 way a person reads them: `pages.py` looks for lines that sound like a job title, and for the place,
 the day and the link that belong to them. Pages that draw their jobs with a script are opened in
-Chrome.
+Chrome. When the link to page 2 of a list is broken, the map that the site makes for search engines
+still has the other jobs.
 
 **Knowing what is new.** Many sites hide the day a job went live. So Job Radar remembers every job
 it has seen, and a job is new when it was never there before. A job that disappears and comes back
@@ -66,10 +67,10 @@ odd habits of the real ones.
 | --- | --- |
 | `links.csv`, `config.yml` | The companies on the list, and the job titles and places to look for |
 | `jobradar/sources/` | One reader for each hiring system |
-| `jobradar/pages.py`, `titles.py`, `chrome.py` | Reading all other web pages |
+| `jobradar/pages.py`, `titles.py`, `chrome.py`, `sitemap.py` | Reading all other web pages |
 | `jobradar/collect.py`, `store.py` | The nightly run, and what it remembers |
 | `jobradar/render.py`, `mailer.py`, `sending.py` | The email |
-| `jobradar/adding.py`, `issues.py` | Adding companies |
+| `jobradar/adding.py`, `issues.py` | Adding and removing companies |
 | `jobradar/publish.py`, `page/` | The web page |
 | `data/` | Every job seen, how each company is doing, and 30 days of reports |
 | `.github/workflows/` | The runs on GitHub |

@@ -54,6 +54,25 @@ def save(path: Path, links: list[Link]) -> None:
         writer.writerows(astuple(link) for link in links)
 
 
+def remove(links: list[Link], wanted: str) -> str:
+    """Take one company off the list. `wanted` is its name or its link. Says what happened."""
+
+    def plain(text: str) -> str:
+        return text.strip().lower().rstrip("/")
+
+    wanted = _BULLET.sub("", wanted)
+    names = {plain(wanted), *(plain(request.url) for request in parse(wanted))}
+    found = [link for link in links if names & {plain(link.company), plain(link.url)}]
+    if len(found) == 1:
+        links.remove(found[0])
+        return f"Removed {found[0].company}. Its saved jobs are deleted in the next nightly run."
+    if found:
+        return f"Not removed: {len(found)} companies have this name. Use the link instead."
+    similar = [link.company for link in links if plain(wanted) in plain(link.company)]
+    hint = f" Do you mean {' or '.join(similar)}?" if 0 < len(similar) <= 5 else ""
+    return f"Not removed: no company on the list has this name or link.{hint}"
+
+
 @dataclass
 class Request:
     """One line that somebody typed: a link, and maybe a name and a board."""
@@ -67,6 +86,7 @@ class Request:
 _REST = r"(?:[^\s<>\"'()\[\]]|\([^\s()]*\)|\[[^\s\[\]]*\])"  # brackets only in pairs, as in filter[category]=IT
 _URL = re.compile(rf"https?://{_REST}+", re.I)
 _BARE_URL = re.compile(rf"(?<![\w@.])(?:[\w-]+\.)+[a-z]{{2,}}(?:/{_REST}*)?", re.I)
+_BULLET = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+")  # in front of a line that was copied from a list
 _WITH_BOARDS = [system for system in SOURCES if system not in ("page", "chrome")]
 _BOARD = re.compile(rf"(?<!\S)({'|'.join(_WITH_BOARDS)}):((?!//)\S+)", re.I)
 
@@ -87,7 +107,7 @@ def parse(text: str) -> list[Request]:
         found = list(_URL.finditer(line)) or list(_BARE_URL.finditer(line))
         for number, match in enumerate(found):
             name = line[: match.start()] if number == 0 else ""
-            name = re.sub(r"^\s*(?:[-*]|\d+[.)])\s+", "", name).strip(" \t,;:|-()[]<\"'")
+            name = _BULLET.sub("", name).strip(" \t,;:|-()[]<\"'")
             url = match[0].rstrip(".,;:!")
             requests.append(
                 Request(

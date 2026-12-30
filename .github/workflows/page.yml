@@ -1,7 +1,7 @@
 name: Publish the page
 
 # Builds the web page with the newest data and puts it on GitHub Pages. This runs after every
-# nightly check, after links were added with the form, and when the page or the list changes.
+# nightly check, after the list was changed with a form, and when the page or the list changes.
 on:
   workflow_call:
   workflow_dispatch:

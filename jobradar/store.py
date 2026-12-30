@@ -19,6 +19,8 @@ from .models import Job, Newest
 
 KEEP_GONE = 30  # days to remember a job that was taken down, in case it comes back
 MANY = 50  # so many jobs at once on a web page can mean that more of its list came into view
+OLD = 7  # days before the last reading
+FEW = 5  # a list with fewer jobs than this can be replaced as a whole in one day
 KEEP_REPORTS = 30  # days
 
 
@@ -144,6 +146,11 @@ class Store:
                 path.unlink()
 
 
+def _any_left(saved: dict[str, Saved], jobs: list[Job]) -> bool:
+    before = {job_id for job_id, job in saved.items() if not job.gone}
+    return min(len(before), len(jobs)) < FEW or any(job.id in saved for job in jobs)
+
+
 def compare(
     saved: dict[str, Saved] | None,
     jobs: list[Job],
@@ -161,9 +168,14 @@ def compare(
     job that is known already.
 
     An ordinary web page can show only the start of its list for a while, for example when its link
-    to page 2 is broken. If it suddenly has far more jobs than before, only those with a recent date
-    are new.
+    to page 2 is broken. Jobs that it dates before last week were only out of sight. If it suddenly has
+    far more jobs than before, only those with a recent date are new.
+
+    When not one of the saved jobs is on a whole list, the jobs have other names now, because they are
+    read in another way or the site has moved. Then it is the first time again.
     """
+    if saved and not isinstance(jobs, Newest) and not _any_left(saved, jobs):
+        saved = None
     first_time = saved is None
     memory = dict(saved or {})
     bottom = max((place for place, job in enumerate(jobs) if job.id in memory), default=len(jobs))
@@ -172,6 +184,8 @@ def compare(
     def is_new(place: int, job: Job) -> bool:
         if first_time:
             return bool(job.posted and job.posted >= day)
+        if web_page and job.posted and last_ok and job.posted < last_ok - timedelta(days=OLD):
+            return False
         if not longer and not isinstance(jobs, Newest):
             return True
         if job.posted and last_ok:

@@ -19,6 +19,7 @@ and what it has of these:
 from . import (
     adp,
     ashby,
+    brassring,
     chrome,
     dayforce,
     greenhouse,
@@ -32,6 +33,7 @@ from . import (
     paylocity,
     phenom,
     radancy,
+    sense,
     smartrecruiters,
     successfactors,
     ukg,
@@ -58,6 +60,8 @@ SOURCES = {
     "phenom": phenom,
     "radancy": radancy,
     "successfactors": successfactors,
+    "brassring": brassring,
+    "sense": sense,
     "page": page,
     "chrome": chrome,
 }

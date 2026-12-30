@@ -38,7 +38,7 @@ def build(page: Path, site: Path, links: list[Link], store: Store, quiet_days: i
 def _company(link: Link, state: Status | None, quiet_days: int) -> dict:
     """The same rules as in the email, so both always agree."""
     if not state:
-        kind, note = "waiting", "The first check is tonight"
+        kind, note = "waiting", "The next nightly run is the first check"
     elif state.problem:
         kind, note = "problem", f"Could not check: {state.problem}"
     elif state.silent() >= quiet_days:

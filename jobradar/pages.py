@@ -33,6 +33,12 @@ _SKIPPED = set("script style noscript template svg head nav footer select textar
 _INLINE = set("a abbr b bdi big cite code em font i label mark q s small span strong sub sup time u wbr button".split())
 _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 _ICONS = re.compile("[\ue000-\uf8ff\u200b-\u200f\ufeff]")
+_NO_SCRIPT = re.compile(r"<noscript\b.*?</noscript\s*>", re.IGNORECASE | re.DOTALL)
+
+# Parts of a line with nothing between them, as in <span>Contract</span><span>Garden City, NY</span>. The page
+# keeps them apart with its layout, so here they need a space.
+_EDGE = "\ue000"
+_GLUED = re.compile(f"(?<=[A-Za-z0-9)]){_EDGE}+(?=[A-Z][a-z]|\\()|(?<=[a-z)]){_EDGE}+(?=[A-Z0-9])")
 
 
 @dataclass(eq=False)
@@ -53,11 +59,10 @@ class Box:
             part = stack.pop()
             if isinstance(part, str):
                 pieces.append(part)
-            elif part.tag in _INLINE:
-                stack.extend(reversed(part.parts))
             else:
-                stack += [" ", *reversed(part.parts), " "]
-        return clean(_ICONS.sub("", "".join(pieces)))
+                edge = "" if part.tag == "wbr" else _EDGE if part.tag in _INLINE else " "
+                stack += [edge, *reversed(part.parts), edge]
+        return clean(_ICONS.sub("", _GLUED.sub(" ", "".join(pieces))))
 
     def inside(self):
         """Every box in this one."""
@@ -134,6 +139,41 @@ def find_jobs(html: str, address: str, today: date | None = None) -> list[Job]:
     return list(jobs.values())
 
 
+_JOBS = r"(?:jobs?|positions?|openings?|opportunities|vacancies|roles|results)\b"
+_HOW_MANY = re.compile(
+    rf"\b1 ?(?:-|\u2013|to) ?[\d,]+ (?:of|/) ([\d,]+)\b|^([\d,]+) (?:(?:open|matching|available|current) )?{_JOBS}.{{0,40}}$",
+    re.IGNORECASE,
+)
+
+
+def how_many(html: str) -> int:
+    """How many jobs there are, where a page says "Showing 1 to 20 of 555" or "1,951 jobs in USA". Otherwise 0."""
+    found = [match for line in _lines(html, "") if (match := _HOW_MANY.search(line.text))]
+    numbers = [(match[1] or match[2]).replace(",", "") for match in found]
+    return max((int(number) for number in numbers if number), default=0)
+
+
+_NUMBER = re.compile(rf"\b(\d{{1,3}}(?:,\d{{3}})+|\d+)\b(?=\W+(?:\w+\W+){{0,2}}{_JOBS})", re.IGNORECASE)
+
+
+def says_it_has(html: str, number: int) -> bool:
+    """Whether a page speaks of about this many jobs, as in "208 open positions"."""
+    tree = _parse(html)
+    found = _NUMBER.findall(clean(tree.body.text(separator=" "))) if tree.body else []
+    return any(abs(int(told.replace(",", "")) - number) <= max(2, number * 0.05) for told in found)
+
+
+def name_job(job: Job, jobs: dict[str, Job]) -> None:
+    """Give a job from somewhere else the same id that it would have on the page."""
+    own_page = "" if is_on_the_list_only(job) else _name_in_address(job.url)
+    job.id = _free_id(own_page or slug(job.title), jobs)
+
+
+def is_on_the_list_only(job: Job) -> bool:
+    """Whether a job has no page of its own, so its link leads to words on the page with the list."""
+    return ":~:text=" in job.url
+
+
 def to_text(address: str, words: str) -> str:
     """A link that scrolls to these words on a page. Browsers read a "-" in it as a sign, so that is escaped."""
     return address + ("" if "#" in address else "#") + ":~:text=" + quote(words, safe="").replace("-", "%2D")
@@ -196,8 +236,13 @@ def _is_one_title(box: Box) -> bool:
     return bool(split_title(" ".join(pieces))[0]) and not any(split_title(piece)[0] for piece in pieces)
 
 
+def _parse(html: str) -> LexborHTMLParser:
+    """Without the parts for browsers that run no scripts, because a tag left open in one can swallow the page."""
+    return LexborHTMLParser(_NO_SCRIPT.sub("", html))
+
+
 def _simplify(html: str, address: str) -> tuple[Box, str]:
-    tree = LexborHTMLParser(html)
+    tree = _parse(html)
     root = Box("body")
     stack = [(tree.body, root)] if tree.body else []
     while stack:
@@ -312,16 +357,18 @@ def _shape(url: str) -> tuple[tuple, bool] | None:
     if steps and steps[-1].lower() in ("apply", "application"):
         steps.pop()
     query = parse_qsl(parts.query)
-    words = [index for index, step in enumerate(steps) if _JOB_WORD.search(step)]
+    # In "entry-level-planner-hiring-event", the word is part of a title.
+    words = [index for index, step in enumerate(steps) if _JOB_WORD.search(step) and step.count("-") <= 3]
     ids = [value for name, value in query if _JOB_PARAMETER.match(name) and value]
     if ids and (words or not steps or any("job" in name.lower() for name, _ in query)):
         return (parts.netloc, "?", len(steps)), any(re.search(r"\d{3}", value) for value in ids)
     if not words:
         return None
+    if words[-1] == len(steps) - 1 >= 2 and re.search(r"\d{4}|[0-9A-F]{16}", steps[-2]):  # /city/title/1234567/job
+        return (parts.netloc, steps[-1].lower(), len(steps)), True
     word = next((index for index in reversed(words) if index + 1 < len(steps)), None)
-    if word is None:  # /city/title/1234567/job
-        coded = len(steps) >= 3 and re.search(r"\d{4}|[0-9A-F]{16}", steps[-2])
-        return ((parts.netloc, steps[-1].lower(), len(steps)), True) if coded else None
+    if word is None:
+        return None
     after = steps[word + 1 :]
     if any(_NOT_A_JOB.match(step) for step in after):
         return None
@@ -350,6 +397,7 @@ def _unusual_titles(spots: list[Spot], lines: list[Line]) -> list[Spot]:
     They count when their link looks like the links of the other jobs, or like others with a job number.
     """
     taken = {_same(spot.url) for spot in spots if spot.url}
+    named_lines = {spot.line for spot in spots}
     groups: dict[tuple, dict[str, list[tuple[str, int, str, bool]]]] = defaultdict(lambda: defaultdict(list))
     for number, line in enumerate(lines):
         for text, url in line.anchors():
@@ -361,8 +409,14 @@ def _unusual_titles(spots: list[Spot], lines: list[Line]) -> list[Spot]:
         numbered = sum(links[0][3] for links in group.values())
         needed = 0.7 if _WIDE_WORD.search(shape[1]) else 0.3
         if (named and named >= needed * len(group)) or numbered >= max(2, 0.7 * len(group)):
+            # In the cards of the other jobs, the title can be the second line, under the name of a department.
+            places = [
+                at for key in taken & group.keys() for at, link in enumerate(group[key]) if link[1] in named_lines
+            ]
+            usual = Counter(places).most_common(1)[0][0] if places else 0
             for key in group.keys() - taken:
                 texts = [(text, number) for text, number, _, _ in group[key]]
+                texts = texts[usual:] + texts[:usual]
                 if all(_BUTTON.match(text) for text, _ in texts):  # the title stands above the button
                     others = {spot.line for spot in spots} | {
                         link[1] for other in group if other != key for link in group[other]
@@ -447,6 +501,8 @@ def _without_menus(spots: list[Spot], lines: list[Line]) -> list[Spot]:
     def in_menu(spot: Spot) -> bool:
         if not spot.is_link or _shape(spot.url) or re.search(r"\.(?:pdf|docx?)\b", spot.url, re.IGNORECASE):
             return False
+        if _on_a_card(spot, lines):
+            return False
         for box in lines[spot.line].box.above():
             beside = [link.text() for link in box.inside() if link.href]
             if len(beside) >= 3:
@@ -454,6 +510,23 @@ def _without_menus(spots: list[Spot], lines: list[Line]) -> list[Spot]:
         return False
 
     return [spot for spot in spots if not in_menu(spot)]
+
+
+_JOB_FACT = re.compile(
+    r"^(?:full|part)[- ]?time\b|^posted\b|^(?:just now|today|yesterday)$|\b\d+\+? (?:hour|day|week|month)s? ago\b"
+    r"|\$ ?\d|\bper (?:hour|year)\b",
+    re.IGNORECASE,
+)
+
+
+def _on_a_card(spot: Spot, lines: list[Line]) -> bool:
+    """Whether a few words near a title say something that only belongs to a job, such as "Full-Time"."""
+    for box in lines[spot.line].box.above():
+        if box.stop - box.start > 10:
+            break
+        if any(len(line.text) <= 40 and _JOB_FACT.search(line.text) for line in lines[box.start : box.stop]):
+            return True
+    return False
 
 
 def _once_each(spots: list[Spot]) -> list[Spot]:
@@ -487,7 +560,14 @@ def _belonging(spot: Spot, numbers: list[int], lines: list[Line]) -> list[Line]:
     return lines[spot.line + 1 : min(end, spot.line + 60)]
 
 
+_TERMS = re.compile(
+    r"^(?:(?:permanent|contract(?: to hire)?|temporary|direct hire|full[- ]?time|part[- ]?time|internship)\b\W*)+",
+    re.IGNORECASE,
+)
+
+
 def _place(texts: list[str]) -> str:
+    texts = [_TERMS.sub("", text) or text for text in texts]
     for text in texts:
         if label := re.match(r"(?:job |work )?locations?\s*[:\-]\s*(.{2,})$", text, re.IGNORECASE):
             place = PLACE.search(label[1]) if len(label[1]) > 60 else None
@@ -511,13 +591,11 @@ def _posted(texts: list[str], today: date) -> date | None:
         if told and (ago := _AGO.search(told[1])):
             days = int(ago[1]) * _DAYS[ago[2].lower()] if ago[1] else int(ago[3].lower() == "yesterday")
             return today - timedelta(days=days)
-        day = (
-            written_day(told[1])
-            if told
-            else written_day(text)
-            if len(text) <= 30 and not _OTHER_DAY.search(text)
-            else None
-        )
+        if told:
+            day = written_day(told[1])
+        else:
+            text = PLACE.sub("", text).strip(" ,|")  # "Austin, TX December 29, 2026"
+            day = written_day(text) if len(text) <= 30 and not _OTHER_DAY.search(text) else None
         if day and today - timedelta(days=1500) <= day <= today + timedelta(days=1):
             return day
     return None
@@ -566,8 +644,8 @@ def is_waiting_room(html: str) -> bool:
     """Whether this is not the page itself, but a check that comes before it."""
     if not _WAITING.search(html):
         return False
-    tree = LexborHTMLParser(html)
-    for node in tree.css("script, style, noscript"):
+    tree = _parse(html)
+    for node in tree.css("script, style"):
         node.decompose()
     text = clean(tree.body.text(separator=" ")) if tree.body else ""
     title = tree.css_first("title")
@@ -583,7 +661,7 @@ _NO_NAME = re.compile(
 
 def company(html: str, address: str) -> str:
     """The name of the company behind a page, or "" when the page doesn't tell."""
-    tree = LexborHTMLParser(html)
+    tree = _parse(html)
     tag = tree.css_first('meta[property="og:site_name"]')
     names = [clean(tag.attributes.get("content"))] if tag else []
     title = tree.css_first("title")
@@ -615,7 +693,7 @@ _NEXT = re.compile(r"^(?:next(?: page)?\b\W*|[>\u00bb\u203a]+)$", re.IGNORECASE)
 
 def next_page(html: str, address: str) -> str:
     """The address of the next page of the list, or ""."""
-    tree = LexborHTMLParser(html)
+    tree = _parse(html)
     base, here = _base(tree, address), urldefrag(address)[0]
     current, frame = _page_number(here)
     later: dict[int, str] = {}

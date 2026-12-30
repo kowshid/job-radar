@@ -248,6 +248,37 @@ def test_old_jobs_that_move_up_are_not_new(tmp_path, dates):
     assert report["cut"] == [{"company": "Big", "url": "https://big.com", "new": 100, "or_more": True}]
 
 
+def test_jobs_that_are_read_in_another_way_are_not_new(tmp_path):
+    """First without links, so a job is known by its title, and then by its address."""
+    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+
+    def show(card):
+        jobs = [card.format(number) for number in range(8)]
+        nights.internet.sites["cars.com"] = lambda request: httpx.Response(200, html="".join(jobs))
+
+    show("<h2>Welder {0}</h2>")
+    nights.run()
+    show('<h2><a href="/en/jobs/jr-{0}/welder">Welder {0}</a></h2>')
+    assert titles(nights.run()) == []
+    show(
+        '<h2><a href="/en/jobs/jr-{0}/welder">Welder {0}</a></h2><h2><a href="/en/jobs/fit-{0}/fitter">Fitter {0}</a></h2>'
+    )
+    assert len(titles(nights.run())) == 8
+
+
+def test_an_old_job_that_a_page_did_not_show_before_is_not_new(tmp_path):
+    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+
+    def show(jobs):
+        cards = [f'<li><a href="/jobs/{n}/x">Welder {n}</a><p>Posted {posted}</p></li>' for n, posted in jobs.items()]
+        nights.internet.sites["cars.com"] = lambda request: httpx.Response(200, html=f"<ul>{''.join(cards)}</ul>")
+
+    show({n: "12/1/2026" for n in range(100, 110)})
+    day = nights.run()["day"]
+    show({**{n: "12/1/2026" for n in range(100, 115)}, 200: f"{day[5:7]}/{day[8:]}/{day[:4]}"})
+    assert titles(nights.run()) == [("Cars", "Welder 200")]
+
+
 def test_a_web_page_that_shows_more_of_its_list_has_no_new_jobs(tmp_path):
     """On some days page 2 of a site shows page 1 again. Then only the first jobs are known when it works again."""
     nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])

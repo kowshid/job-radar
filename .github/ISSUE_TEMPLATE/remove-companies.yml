@@ -1,0 +1,14 @@
+name: Remove companies
+description: Take companies off the nightly check. This only works for the owner of the repo.
+title: Remove companies
+body:
+  - type: textarea
+    id: companies
+    attributes:
+      label: Companies to remove
+      description: One company on each line, by its name or its link.
+      placeholder: |
+        SentinelOne
+        https://spectrumhealth.wd5.myworkdayjobs.com/CorewellHealthCareers/
+    validations:
+      required: true

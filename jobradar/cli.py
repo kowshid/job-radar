@@ -40,7 +40,9 @@ def main(arguments: list[str] | None = None) -> int:
     command("add", add, "Add links to links.csv. Without a link, paste a list and press Ctrl-D.").add_argument(
         "link", nargs="*"
     )
-    command("remove", remove, "Take a company off the list.").add_argument("company", help="its name or its link")
+    command("remove", remove, "Take a company off the list.").add_argument(
+        "company", nargs="+", help="its name or its link"
+    )
     command("list", show, "Show the companies on the list and how they are doing.")
     command("collect", run_collect, "Read every link and write today's report.").add_argument(
         "--force", action="store_true", help="read again even if today's report exists"
@@ -51,7 +53,7 @@ def main(arguments: list[str] | None = None) -> int:
     )
     command("page", build_page, "Build the web page in the site folder.")
     for name, run, about in (
-        ("issues-add", issues_add, "Used by GitHub: add the links from open forms."),
+        ("issues-read", issues_read, "Used by GitHub: add and remove what the open forms ask for."),
         ("issues-reply", issues_reply, "Used by GitHub: answer the forms and close them."),
     ):
         command(name, run, about).add_argument("results", type=Path)
@@ -151,13 +153,11 @@ def add(options: argparse.Namespace) -> int:
 
 def remove(options: argparse.Namespace) -> int:
     known = links.load(LINKS)
-    wanted = options.company.lower().rstrip("/")
-    found = [link for link in known if wanted in (link.company.lower(), link.url.lower().rstrip("/"))]
-    if len(found) != 1:
-        print(f"{len(found)} companies match that." + (" Use the link instead of the name." if found else ""))
+    before = len(known)
+    print(links.remove(known, " ".join(options.company)))
+    if len(known) == before:
         return 1
-    links.save(LINKS, [link for link in known if link is not found[0]])
-    print(f"Removed {found[0].company}. Its saved jobs are deleted on the next nightly run.")
+    links.save(LINKS, known)
     return 0
 
 
@@ -243,10 +243,10 @@ def send(options: argparse.Namespace) -> int:
     return 0
 
 
-def issues_add(options: argparse.Namespace) -> int:
+def issues_read(options: argparse.Namespace) -> int:
     async def run() -> None:
         async with Web() as web:
-            await issues.add_from_forms(issues.GitHub(), LINKS, options.results, clock.now().date(), web)
+            await issues.read_forms(issues.GitHub(), LINKS, options.results, clock.now().date(), web)
 
     asyncio.run(run())
     return 0

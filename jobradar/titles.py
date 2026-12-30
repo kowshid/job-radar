@@ -31,7 +31,7 @@ _WORKER = re.compile(
 )
 # These say too little on their own. "Electrician" is a job, "Manager" is a menu item.
 _VAGUE = {
-    *"admin analyst architect assistant associate consultant coordinator developer devops director engineer".split(),
+    *"admin agent analyst architect assistant associate consultant coordinator developer devops director engineer".split(),
     *"executive expert faculty intern internship lead leader manager officer operator programmer specialist".split(),
     *"supervisor technician tester trainee".split(),
 }
@@ -40,12 +40,31 @@ _NOT_IN_A_TITLE = re.compile(
     r"\b(?:we|our|ours|you|your|my|they|their|who|what|why|how|when|where|is|are|was|were|be|will|can|join|meet"
     r"|become|hire|hires|hiring|looking|seeking|learn|read|see|click|view|find|explore|discover|browse|get|about"
     r"|thank|welcome|copyright|reserved|privacy|cookies?|log ?in|sign (?:in|up)|subscribe|r[e\u00e9]sum[e\u00e9]s?|cv"
+    r"|speak|talk|exploring|imagine|empowering"
     r"|testimonials?|says?|said|apply|submit|upload|contact us|search jobs|all jobs|job alerts?|reports? to"
     r"|responsible|required|degree|must|should|including|years? of|\d\+? ?years?)\b",
     re.IGNORECASE,
 )
+# Headings above a list, bits of sentences, and the names of companies and people.
+_NOT_A_TITLE = re.compile(
+    r"\b(?i:opportunities|openings|positions|vacancies|careers|jobs|certification|blog)$|^(?i:home\W+)?(?i:careers?)\b"
+    r"|; [a-z]|\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b|\b(?i:certification) \(|\b(?i:tech) (?i:services|solutions|field)\b"
+    r"|^(?i:contact)\s*:|^(?:Counsel|Mentor|Assist|Provide|Manage|Develop|Coordinate|Collaborate|Maintain|Ensure|Perform"
+    r"|Prepare|Advise|Represent|Handle|Conduct|Oversee|Supervise|Deliver) (?:and )?[a-z]"
+)
+_FIRST_NAMES = (
+    "James John Robert Michael William David Richard Joseph Thomas Charles Daniel Matthew Anthony Mark Paul Steven Andrew"
+    " Kevin Brian George Edward Ryan Jason Jeff Scott Eric Adam Ben Chris Tim Tom Mike Mary Maria Patricia Jennifer Linda"
+    " Elizabeth Barbara Susan Jessica Sarah Karen Lisa Nancy Emily Ashley Kim Kelly Laura Megan Rachel Anna Amy Amanda"
+)
+_PERSON = re.compile(  # Maria Cook is a person, but a line cook is not
+    rf"^(?:{'|'.join(_FIRST_NAMES.split())}) (?:Baker|Butcher|Carpenter|Cook|Painter|Porter|Coach|Driver|Potter)$"
+)
 _LABEL = re.compile(
-    r"^(?:(?:job|position|role)(?: title| role| name)?|title|opening|vacancy)\s*[:\-]\s+", re.IGNORECASE
+    r"^(?:(?:job|position|role)(?: title| role| name)?|title|opening|vacancy)\s*(?::\s*|-\s+)", re.IGNORECASE
+)
+_BUTTON_AFTER = re.compile(
+    r"\s+(?:apply(?: now| here)?|(?:view|see) (?:job|details)|(?:learn|read) more)$", re.IGNORECASE
 )
 _NUMBER = re.compile(r"^(?:\d{1,2}[.)]|[-\u2022\u2013\u2014*>\u00bb\u203a])\s*")
 _DAY_FIRST = re.compile(rf"^(?:{WRITTEN_DAY.pattern.replace('?P<', '?P<_')})\s*[:|\u2013\u2014-]\s*")
@@ -90,7 +109,8 @@ def split_title(text: str) -> tuple[str, str]:
         return title, f"{day[0]} {rest}".strip()
     text = _NUMBER.sub("", text)
     label = _LABEL.match(text)
-    text = _BADGE.sub("", text[label.end() if label else 0 :]).strip(" :|,-\u2013\u2014\u2022\u00b7")
+    text = _BUTTON_AFTER.sub("", text[label.end() if label else 0 :])
+    text = _BADGE.sub("", text).strip(" :|,-\u2013\u2014\u2022\u00b7")
     if not 2 <= len(text) <= 160:
         return "", ""
     if label and can_be_title(text) and not (_REST.search(text) or PLACE.search(text) or is_title(text)):
@@ -117,6 +137,7 @@ def can_be_title(text: str) -> bool:
         and len(text.split()) <= 12
         and not re.search(r"[@$?!:.]$|@|https?:|\(\d[\d,.]*\+?\)$", text)
         and not _NOT_IN_A_TITLE.search(text)
+        and not _NOT_A_TITLE.search(text)
         and not WRITTEN_DAY.search(text)
         and not PLACE.fullmatch(text)
     )
@@ -130,8 +151,9 @@ def is_title(text: str) -> bool:
         return False
     if re.search(r"[@$?!]|https?:|\(\d[\d,.]*\+?\)$|\.\s+[A-Z][a-z]+ [a-z]+ ", text) or text.count(",") > 3:
         return False
-    if text.endswith(".") and len(words) > 4:
+    if text.endswith(".") and len(words) > 4 or _NOT_A_TITLE.search(text) or _PERSON.match(text):
         return False
-    if re.search(r"\bus\b", text) or _NOT_IN_A_TITLE.search(text):  # "us", but not "US"
+    # "us" but not "US", and "an engineer" but not "engenheiro(a)" or "A&P mechanic"
+    if re.search(r"\bus\b|(?<![(/])\ban?\b(?![)/&])", text) or _NOT_IN_A_TITLE.search(text):
         return False
     return bool(_WORKER.search(text)) and not WRITTEN_DAY.search(text)

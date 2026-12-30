@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from fake_sites import Internet
-from jobradar.pages import company, find_jobs, next_page
+from jobradar.pages import company, find_jobs, how_many, next_page
 from jobradar.sources import chrome, page
 from jobradar.titles import is_title, split_title
 
@@ -150,6 +150,53 @@ def test_an_old_page_where_tables_hold_everything():
     assert [job.title for job in jobs_on("layout-in-tables")] == ["Software Engineer"]
 
 
+def test_words_that_only_the_layout_keeps_apart():
+    """This page also has a tag left open in <noscript>, which hides everything below it from a simple reader."""
+    assert summary("open-noscript") == [
+        ("Databricks Administrator", "Austin, TX", "2026-12-29"),
+        ("Senior Network Engineer", "Richfield, MN", "2026-12-28"),
+        ("ServiceNow Developer", "Orlando, FL", ""),
+    ]
+
+
+def test_cards_with_a_line_above_the_title():
+    """The department stands above the title, and one title has no word for a person at work."""
+    names = ["Application Developer", "Data Engineer", "Enterprise Architecture", "Project Manager"]
+    cards = "".join(
+        f'<a href="/careers/JobDetail?jobId={1000 + n}"><p>Consulting</p><h3>{name}</h3><p>Troy, MI</p></a>'
+        for n, name in enumerate(names)
+    )
+    assert [job.title for job in find_jobs(f"<main>{cards}</main>", HERE)] == names
+
+
+def test_a_title_that_speaks_of_hiring():
+    """The address of each job is /town/title/number/job, and the word "hiring" in a title is not a part of that."""
+    names = ["CAD Technician", "Structural Engineer", "Planner - Hiring Event with Acme"]
+    links = "".join(
+        f'<li><a href="/tampa-fl/{name.lower().replace(" ", "-")}/A7E48037EBA94407B7919C08F7E3A3E{n}/job/"><h2>{name}</h2></a></li>'
+        for n, name in enumerate(names)
+    )
+    assert [job.title for job in find_jobs(f"<ul>{links}</ul>", HERE)] == names
+
+
+@pytest.mark.parametrize(
+    "words, number",
+    [
+        ("Displaying <b>1</b> to <b>10</b> of <b>1,843</b> matching jobs", 1843),
+        ("<h1>1,951 Jobs in USA</h1><p>Engineering</p><p>45 jobs</p>", 1951),
+        ("208 Open positions", 208),
+        ("We have filled 300 positions", 0),
+    ],
+)
+def test_how_many_jobs_a_page_says_it_has(words, number):
+    assert how_many(f"<p>{words}</p>") == number
+
+
+def test_one_card_among_the_menus():
+    ((title, _, posted),) = summary("one-card")
+    assert (title, posted) == ("Robotics Engineer", "2026-12-22")
+
+
 def test_a_page_without_jobs():
     assert jobs_on("no-jobs") == []
 
@@ -193,6 +240,11 @@ def test_titles():
         "Electrician",
         "HR Business Partner",
         "Co-op, Mechanical Engineering",
+        "A&P Mechanic",
+        "Engenheiro(a) DevOps",
+        "Nurse Tech",
+        "Line Cook",
+        "full stack Java developer with AWS",
     ):
         assert is_title(title), title
     for other in (
@@ -204,9 +256,19 @@ def test_titles():
         "You report to the Plant Manager.",
         "Our Leadership Team",
         "5+ years of experience as a developer",
+        "Speak with an Acme Expert",
+        "Attorney Opportunities",
+        "Careers + Internships",
+        "Pentangle Tech Services",
+        "Contact: Jane Doe, President - Ph: (346) 555-0100",
+        "Mentor and train associates",
+        "drops; lead the migration as developer",
+        "Maria Cook",
     ):
         assert not is_title(other), other
     assert split_title("1. Data Engineer (Hybrid)") == ("Data Engineer", "Hybrid")
+    assert split_title("Job title:Certified Scrum Master") == ("Certified Scrum Master", "")
+    assert split_title("Staff Engineer Software Apply Now") == ("Staff Engineer Software", "")
     assert split_title("Position: Sales Manager, Grand Rapids, MI") == ("Sales Manager", "Grand Rapids, MI")
     assert split_title("Pharma Quality Assurance Engineer, Austin TX") == (
         "Pharma Quality Assurance Engineer",

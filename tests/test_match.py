@@ -32,6 +32,26 @@ def test_places(place, expected):
     assert place_matches(Job("1", "", "", place), Config(places=["mi", "remote"])) is expected
 
 
+@pytest.mark.parametrize(
+    "place, expected",
+    [
+        ("Atlanta, GA, US", True),
+        ("Pennington, NJ", True),
+        ("Austin, TX, United States", True),
+        ("New York, NY, US +1 more", True),
+        ("Buffalo, New York", True),
+        ("Remote", True),
+        ("", True),
+        ("Hyderabad, Telangana, India", False),
+        ("Oslo, NO", False),
+        ("Prague, Czech Republic", False),
+        ("Remote - Mexico", False),
+    ],
+)
+def test_all_places_in_the_us(place, expected):
+    assert place_matches(Job("1", "", "", place), Config(places=["USA"])) is expected
+
+
 def test_the_delivered_config_is_valid():
     from pathlib import Path
 

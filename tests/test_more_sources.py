@@ -14,6 +14,7 @@ from fake_sites import Internet
 from jobradar.models import Newest, SourceError
 from jobradar.sources import (
     adp,
+    brassring,
     dayforce,
     isolved,
     myjobs,
@@ -23,6 +24,7 @@ from jobradar.sources import (
     paylocity,
     phenom,
     radancy,
+    sense,
     successfactors,
     ukg,
     zoho,
@@ -125,6 +127,13 @@ def test_adp_only_has_the_logo_for_a_name(logo, name):
     assert ask(adp.company, "a/b", internet) == name
 
 
+MYJOBS_OWN_QUESTION = (  # copied from the real page
+    "https://my.adp.com/myadp_prefix/mycareer/public/staffing/v1/job-requisitions/apply-custom-filters"
+    "?$orderby=postingDate%20desc&$select=reqId,jobTitle,publishedJobTitle,type,jobDescription,jobQualifications"
+    ",workLocations,workLevelCode,clientRequisitionID,postingDate,requisitionLocations&$top=10&tz=America/Detroit"
+)
+
+
 def test_myjobs_asks_for_a_key_first():
     internet = Internet()
     internet.sites["myjobs.adp.com"] = lambda request: answer(
@@ -132,18 +141,27 @@ def test_myjobs_asks_for_a_key_first():
     )
 
     def list_of_jobs(request):
+        start = request.url.params.get("$skip", 0)
+        assert str(request.url).replace(f"&$skip={start}", "") == MYJOBS_OWN_QUESTION
         assert request.headers["myjobstoken"] == "secret"
-        start = int(request.url.params["$skip"])
+        place = {
+            "nameCode": {"longName": "Acme-Noblesville HQ"},
+            "address": {
+                "cityName": "Noblesville",
+                "countrySubdivisionLevel1": {"codeValue": "IN", "longName": "Indiana"},
+                "country": {"codeValue": "USA", "longName": "United States"},
+            },
+        }
         jobs = [
-            {"reqId": str(n), "publishedJobTitle": "Mechanic", "postingDate": "2026-12-28T10:00:00Z"}
-            for n in range(start, min(start + 20, 130))
+            {"reqId": str(n), "publishedJobTitle": "Mechanic", "requisitionLocations": [place]}
+            for n in range(int(start), min(int(start) + 10, 66))
         ]
-        return answer(count=130, jobRequisitions=jobs)
+        return answer(count=66, jobRequisitions=jobs)
 
     internet.sites["my.adp.com"] = list_of_jobs
     assert myjobs.find("https://myjobs.adp.com/talcareers/cx") == ["talcareers"]
     jobs = read(myjobs, "talcareers", internet)
-    assert len(jobs) == 130
+    assert len(jobs) == 66 and jobs[0].place == "Noblesville, Indiana, United States"
     assert jobs[0].url == "https://myjobs.adp.com/talcareers/cx/job-details?reqId=0"
     internet.sites["myjobs.adp.com"] = lambda request: answer(
         name="CCL Label External Career Site", myJobsToken="secret"
@@ -151,27 +169,48 @@ def test_myjobs_asks_for_a_key_first():
     assert ask(myjobs.company, "cclcareers", internet) == "CCL Label"
 
 
-def test_myjobs_looks_at_the_page_when_the_list_is_empty():
-    internet = Internet()
-    about = {"name": "Acme Logistics", "myJobsToken": "secret", "properties": {"myadpUrl": "https://my.adp.com"}}
-    internet.sites["myjobs.adp.com"] = lambda request: answer(**about)
-    internet.sites["my.adp.com"] = lambda request: answer(count=0, jobRequisitions=[])
-    card = "<li><h3><button>{}</button></h3><button aria-label=Location></button><span>Troy, Michigan, United States</span></li>"
-    pages = [[card.format("DevOps Team Lead"), card.format("Project Manager")], [card.format("Regional Manager")]]
-    internet.drawn["https://myjobs.adp.com/acme/cx/job-listing"] = [f"<ul>{''.join(page)}</ul>" for page in pages]
-    jobs = read(myjobs, "acme", internet)
-    assert [job.title for job in jobs] == ["DevOps Team Lead", "Project Manager", "Regional Manager"]
-    assert jobs[0].place == "Troy, Michigan, United States"
-
-
-def test_a_list_that_ends_too_early_is_a_problem():
+def test_myjobs_lets_the_page_ask_when_the_list_is_empty():
     internet = Internet()
     internet.sites["myjobs.adp.com"] = lambda request: answer(name="Acme", myJobsToken="secret")
-    internet.sites["my.adp.com"] = lambda request: answer(
-        count=3, jobRequisitions=[{"reqId": "1", "jobTitle": "SRE"}] if request.url.params["$skip"] == "0" else []
+
+    def list_of_jobs(request):
+        if "sec-fetch-mode" not in request.headers:
+            return answer(count=0, jobRequisitions=[])
+        start = int(request.url.params.get("$skip", 0))
+        jobs = [{"reqId": n, "jobTitle": f"Clerk {n}"} for n in range(start, min(start + 10, 12))]
+        return answer(count=12, jobRequisitions=jobs)
+
+    internet.sites["my.adp.com"] = list_of_jobs
+    internet.asked["https://myjobs.adp.com/acme/cx"] = [(MYJOBS_OWN_QUESTION, {"myjobstoken": "secret"})]
+    assert [job.title for job in read(myjobs, "acme", internet)] == [f"Clerk {n}" for n in range(12)]
+
+
+def test_sense_has_the_newest_jobs_in_its_page():
+    def row(number):
+        place = "Warren, Michigan"
+        return {"id": number, "title": f"Engineer {number}", "location": place, "created_on": 1797834684000}
+
+    data = {"organization": {"name": "Acme"}, "jobsData": {"rows": [row(n) for n in range(10)], "count": 176}}
+    page = json.dumps({"props": {"pageProps": data}})
+    internet = Internet()
+    internet.sites["acme.sensehq.com"] = lambda request: httpx.Response(
+        200, html=f'<script id="__NEXT_DATA__" type="application/json">{page}</script>'
     )
-    with pytest.raises(SourceError, match="only 1 of 3 jobs"):
-        read(myjobs, "acme", internet)
+    (board,) = sense.find('<script src="https://acme.sensehq.com/careers/js/sense-career-inject.js">')
+    jobs = read(sense, board, internet)
+    assert (len(jobs), jobs.total, ask(sense.company, board, internet)) == (10, 176, "Acme")
+    assert (jobs[3].url, jobs[3].posted) == ("https://acme.sensehq.com/careers/jobs/3", date(2026, 12, 21))
+
+
+@pytest.mark.parametrize("rest", [answer(count=3, jobRequisitions=[]), httpx.Response(400, json={})])
+def test_the_newest_jobs_count_when_the_rest_of_the_list_is_missing(rest):
+    internet = Internet()
+    internet.sites["myjobs.adp.com"] = lambda request: answer(name="Acme", myJobsToken="secret")
+    first = answer(count=3, jobRequisitions=[{"reqId": "1", "jobTitle": "SRE"}])
+    internet.sites["my.adp.com"] = lambda request: rest if "$skip" in request.url.params else first
+    internet.asked["https://myjobs.adp.com/acme/cx"] = [(MYJOBS_OWN_QUESTION, {"myjobstoken": "secret"})]
+    jobs = read(myjobs, "acme", internet)
+    assert ([job.title for job in jobs], jobs.total) == (["SRE"], 3)
 
 
 def ukg_site(number_of_jobs):
@@ -513,3 +552,44 @@ def test_when_the_guess_was_wrong_the_page_is_read_like_any_other():
     internet.add_page("https://acme.org/search-jobs", f"<script>var phApp = {{}}</script>{jobs}")
     (outcome,), known = add("Acme https://acme.org/search-jobs", internet)
     assert outcome.message == "Added Acme (web page, 5 open jobs)."
+
+
+def brassring_site(answer_to_more):
+    """Ten jobs are in the page itself, and there are 70 in all."""
+
+    def jobs(numbers):
+        facts = {"jobtitle": "R&amp;D Engineer", "lastupdated": "30-Dec-2026", "formtext4": "Troy", "autoreq": None}
+        return {
+            "Job": [
+                {
+                    "Link": f"https://careers.acme.com/TGnewUI/Search/home/HomeWithPreLoad?jobid={number}",
+                    "Questions": [{"QuestionName": k, "Value": v} for k, v in {"reqid": str(number), **facts}.items()],
+                }
+                for number in numbers
+            ]
+        }
+
+    data = {"HotJobs": jobs(range(10)), "TotalCount": 70, "LocationCustomSolrFields": "FORMTEXT4"}
+    page = f"""<input id="searchResults" value="{escape(json.dumps(data))}"><input id="CookieValue" value="^abc">
+        <input name="__RequestVerificationToken" value="key">"""
+
+    def site(request):
+        if request.method == "GET":
+            assert dict(request.url.params) == {"partnerid": "26656", "siteid": "5008"}
+            return httpx.Response(200, html=page)
+        question = json.loads(request.content)
+        assert request.headers["rft"] == "key" and question["encryptedSessionValue"] == "^abc"
+        start = 50 * (question["pageNumber"] - 1)
+        return answer_to_more or answer(Jobs=jobs(range(start, min(start + 50, 70))))
+
+    return site
+
+
+@pytest.mark.parametrize("answer_to_more, readable", [(None, 70), (httpx.Response(403), 10)])
+def test_brassring_starts_with_the_jobs_in_the_page(answer_to_more, readable):
+    internet = Internet()
+    internet.sites["careers.acme.com"] = brassring_site(answer_to_more)
+    (board,) = brassring.find("https://careers.acme.com/TGNewUI/Search/Home/Home?partnerid=26656&amp;siteid=5008#home")
+    jobs = read(brassring, board, internet)
+    assert (len(jobs), getattr(jobs, "total", 70)) == (readable, 70)
+    assert (jobs[0].title, jobs[0].place, jobs[0].posted) == ("R&D Engineer", "Troy", date(2026, 12, 30))

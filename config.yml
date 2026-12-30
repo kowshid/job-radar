@@ -32,8 +32,8 @@ titles:
   # A title with one of these never goes to the top, for example: [senior, staff, principal, intern]
   exclude: []
 
-# Leave this empty to see every place. To narrow it down, list words that a place should have,
-# for example: [chicago, "il", remote]
+# Jobs in these places go to the top. Leave it empty for every place. [usa] means anywhere in the
+# US. You can also list words that a place should have, for example: [chicago, "il", remote]
 places:
   include: []
 

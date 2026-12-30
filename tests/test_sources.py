@@ -1,4 +1,5 @@
 import asyncio
+import time
 from datetime import date
 
 import httpx
@@ -7,6 +8,7 @@ import pytest
 from fake_sites import Internet
 from jobradar.models import SourceError
 from jobradar.sources import ashby, greenhouse, lever, smartrecruiters, workday
+from jobradar.web import Web
 
 ACME = "acme.wd5.myworkdayjobs.com/Careers"
 
@@ -188,6 +190,26 @@ def test_busy_site_gets_more_tries():
     )
     assert len(read(greenhouse, "acme", internet)) == 1
     assert internet.requests["boards-api.greenhouse.io"] == 3
+
+
+def test_a_site_that_asks_for_fewer_requests_is_left_alone_for_a_while():
+    internet, times = Internet(), []
+
+    def site(request):
+        times.append(time.monotonic())
+        return httpx.Response(429) if len(times) == 1 else httpx.Response(200, json={"jobs": []})
+
+    internet.sites["boards-api.greenhouse.io"] = site
+
+    async def run():
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.02) as web:
+            refused = asyncio.create_task(greenhouse.read("acme", web))
+            await asyncio.sleep(0.05)
+            await greenhouse.read("other", web)  # this one waits as well
+            await refused
+
+    asyncio.run(run())
+    assert len(times) == 3 and times[1] - times[0] >= 0.19
 
 
 @pytest.mark.parametrize(

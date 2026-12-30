@@ -7,6 +7,8 @@ the first page, never shows more than 2,000 jobs, and answers a too-large page w
 import asyncio
 import json
 from collections import Counter
+from functools import partial
+from types import SimpleNamespace
 
 import httpx
 
@@ -144,17 +146,25 @@ class FakeChrome:
         self.internet = internet
 
     def open(self, address, answers=None):
-        return FakeTab(self.internet, address)
+        return FakeTab(self.internet, address, answers)
 
     async def close(self):
         pass
 
 
 class FakeTab:
-    def __init__(self, internet, address):
+    def __init__(self, internet, address, answers=None):
         self.internet, self.address, self.view = internet, address, 0
+        self.answers = [] if answers is None else answers
+
+    async def ask(self, address, headers):
+        headers = {**headers, "Sec-Fetch-Mode": "cors"}
+        return (await self.internet.answer(httpx.Request("GET", address, headers=headers))).json()
 
     async def __aenter__(self):
+        for address, headers in self.internet.asked.get(self.address, []):
+            request = SimpleNamespace(url=address, headers=headers)
+            self.answers.append(SimpleNamespace(url=address, request=request, json=partial(self.ask, address, headers)))
         self.views = self.internet.drawn.get(self.address)
         if not self.views:
             try:
@@ -176,6 +186,9 @@ class FakeTab:
     async def sort_by_date(self):
         return False
 
+    async def show_most(self):
+        return False
+
     async def press_more(self, skip=0):
         if self.view + 1 == len(self.views):
             return False
@@ -189,6 +202,7 @@ class Internet:
         self.requests = Counter()
         self.delay = 0
         self.drawn = {}  # what Chrome shows at an address, when that is more than the server sends
+        self.asked = {}  # what the scripts of a page ask for in Chrome, with their headers
 
     async def answer(self, request):
         host = request.url.host

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import suppress
@@ -15,9 +16,9 @@ from urllib.parse import parse_qsl, urlsplit
 from . import pages
 from .chrome import NO_CHROME
 from .links import Link, Request
-from .models import Job, NoConnection, SourceError
+from .models import Job, Newest, NoConnection, SourceError
 from .sources import SOURCES, UNKNOWN, can, greenhouse
-from .text import count
+from .text import count, slug
 from .web import Web
 
 AT_ONCE = 10
@@ -86,8 +87,12 @@ async def detect(url: str, web: Web) -> Found:
         if found := await _through_boards([*_boards(address, page), *boards], tried, web):
             return found
     if not frames or as_page and len(in_chrome) <= len(as_page) * 1.3:
-        return Found("page", "", as_page, pages.company(page, address))
-    return Found("chrome", "", in_chrome, pages.company(frames[0][1], frames[0][0]))
+        found = Found("page", "", as_page, pages.company(page, address))
+    else:
+        found = Found("chrome", "", in_chrome, pages.company(frames[0][1], frames[0][0]))
+    if not filtered and (board := await _through_a_job(found.jobs, [page, *(html for _, html in frames)], tried, web)):
+        return board
+    return found
 
 
 def _boards(address: str, page: str) -> Iterator[tuple[str, str]]:
@@ -114,6 +119,32 @@ async def _through_boards(boards, tried: dict, web: Web) -> Found | None:
             if jobs:
                 return Found(system, board, jobs)
     return None
+
+
+async def _through_a_job(jobs: list[Job], shown: list[str], tried: dict, web: Web) -> Found | None:
+    """The page of one job often has a button that leads to a board, and that is easier to read.
+
+    It has to be the same list. A page can also show only some jobs of a company, and then those are wanted.
+    """
+    titles = {_plain(job.title) for job in jobs}
+    for address in [job.url for job in jobs if not pages.is_on_the_list_only(job)][:2]:
+        try:
+            here, page = await web.get_page(address)
+        except SourceError:
+            continue
+        if found := await _through_boards(_boards(here, page), tried, web):
+            total = getattr(found.jobs, "total", len(found.jobs))
+            same = len(titles & {_plain(job.title) for job in found.jobs})
+            whole = total <= len(jobs) * 1.3 or any(pages.says_it_has(html, total) for html in shown)
+            if whole and same >= (1 if isinstance(found.jobs, Newest) else 0.6 * len(titles)):
+                return found
+    return None
+
+
+def _plain(title: str) -> str:
+    """Addresses leave out accents, and add a number when a title is there twice."""
+    letters = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    return re.sub(r"-\d$", "", slug(letters))
 
 
 async def _try_to_read(system: str, board: str, web: Web) -> list[Job] | None:

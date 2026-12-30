@@ -303,6 +303,38 @@ def test_list_edited_by_hand(tmp_path):
     assert second.system == "unknown"
 
 
+def page_with_a_button(internet, shown, more=""):
+    """Three jobs on a page of their own, each with a button that leads to a board of 60 jobs."""
+    board = internet.add_workday()
+    for number in range(60):
+        board.post(number, f"Software Engineer {number}")
+    links = "".join(f'<li><a href="/jobs/{n}/software-engineer-{n}">Software Engineer {n}</a></li>' for n in shown)
+    internet.add_page("https://www.acmelabs.com/careers", f"<title>Acme Labs</title><p>{more}</p><ul>{links}</ul>")
+    for number in shown:
+        button = f'<a href="https://acme.wd5.myworkdayjobs.com/Jobs/job/Troy/x_R{number}/apply">Apply</a>'
+        internet.add_page(f"https://www.acmelabs.com/jobs/{number}/software-engineer-{number}", button)
+
+
+def test_finds_the_board_behind_the_button_of_a_job():
+    internet = Internet()
+    page_with_a_button(internet, [3, 4, 5], "Showing 1 to 3 of 60 matching jobs")
+    (outcome,), known = add("https://www.acmelabs.com/careers", internet)
+    assert (known[0].system, known[0].board) == ("workday", "acme.wd5.myworkdayjobs.com/Jobs")
+    assert outcome.message.endswith("(Workday, 60 open jobs).")
+
+
+def test_titles_are_the_same_with_and_without_accents():
+    assert adding._plain("Gep\u00e4ck-Techniker (m/w/d)") == adding._plain("Gepack Techniker M W D 2")
+
+
+@pytest.mark.parametrize("shown", [[3, 4, 5], [97, 98, 99]])
+def test_a_page_with_only_some_jobs_of_the_board_stays_a_page(shown):
+    internet = Internet()
+    page_with_a_button(internet, shown, "" if shown[0] == 3 else "60 open jobs")
+    _, known = add("https://www.acmelabs.com/careers", internet)
+    assert known[0].system == "page"
+
+
 def test_the_check_command(monkeypatch, capsys, tmp_path):
     internet = Internet()
     internet.add_page("https://www.acmelabs.com/careers", FOUR_JOBS)

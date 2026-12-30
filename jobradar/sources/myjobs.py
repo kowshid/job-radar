@@ -1,22 +1,25 @@
-"""ADP MyJobs: the site hands out a key first, then its list of jobs."""
+"""ADP MyJobs: the site hands out a key first, then its list of jobs, newest first and ten at a time."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from typing import Any
 
-from ..models import Job, SourceError
+from ..models import Job, Newest, SourceError
 from ..text import clean, utc_day
-from ..web import Web, all_of
-from . import chrome
-from .adp import places
+from ..web import Web
 
 NAME = "ADP MyJobs"
-MOST = 100  # jobs to ask for at a time
+MOST = 100
 SITE = "https://myjobs.adp.com"
-FIELDS = (
-    "reqId,jobTitle,publishedJobTitle,type,jobDescription,jobQualifications,workLocations,workLevelCode"
-    ",clientRequisitionID,postingDate,requisitionLocations,postingLocations,organizationalUnits"
+OWN_HEADERS = ("accept", "myjobstoken", "rolecode")
+# What the site's own page asks
+QUESTION = (
+    "/myadp_prefix/mycareer/public/staffing/v1/job-requisitions/apply-custom-filters?$orderby=postingDate%20desc"
+    "&$select=reqId,jobTitle,publishedJobTitle,type,jobDescription,jobQualifications,workLocations,workLevelCode"
+    ",clientRequisitionID,postingDate,requisitionLocations&$top=10&tz=America/Detroit"
 )
 
 _LINK = re.compile(r"\bmyjobs\.adp\.com/(?!public\b|assets\b)([\w-]+)", re.I)
@@ -36,37 +39,65 @@ async def _about(board: str, web: Web) -> dict:
 async def read(board: str, web: Web) -> list[Job]:
     about = await _about(board, web)
     server = clean((about.get("properties") or {}).get("myadpUrl")).rstrip("/") or "https://my.adp.com"
-    own_page = f"{SITE}/{board}/cx/job-listing"
-    headers = {"myjobstoken": about["myJobsToken"], "rolecode": "manager", "Origin": SITE, "Referer": own_page}
-
-    async def page(start: int) -> dict[str, Any]:
-        data = await web.get_json(
-            f"{server}/myadp_prefix/mycareer/public/staffing/v1/job-requisitions/apply-custom-filters",
-            headers,
-            **{"$select": FIELDS, "$top": MOST, "$skip": start, "$filter": "", "radius": 25, "tz": "America/New_York"},
-        )
-        if not isinstance(data, dict) or not isinstance(data.get("jobRequisitions"), list):
-            raise SourceError("ADP sent an unexpected answer")
-        return data
-
-    first = await page(0)
-    if not first["jobRequisitions"]:  # it says that too when it doesn't like the question, so look at the page itself
-        return await chrome.read(own_page, web)
-    size, total = len(first["jobRequisitions"]), int(first.get("count") or 0)
-    rest = await all_of(page(start) for start in range(size, total, size))
-    items = [item for data in (first, *rest) for item in data["jobRequisitions"]]
-    if len(items) < total:
-        raise SourceError(f"only {len(items)} of {total} jobs could be read")
-    return [
+    headers = {
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US",
+        "Origin": SITE,
+        "Referer": f"{SITE}/",
+        "myjobstoken": about["myJobsToken"],
+        "rolecode": "manager",
+    }
+    found, total = await _newest(server + QUESTION, lambda question: web.get_json(question, headers))
+    if not found or len(found) < min(total, MOST):
+        found, total = await _let_its_page_ask(board, web)
+    if total and not found:
+        raise SourceError(f"the site says it has {total:,} jobs but shows none")
+    jobs = [
         Job(
-            id=str(item["reqId"]),
+            id=number,
             title=clean(item.get("publishedJobTitle") or item.get("jobTitle")),
-            url=f"{SITE}/{board}/cx/job-details?reqId={item['reqId']}",
-            place="; ".join(places(item.get("requisitionLocations"))),
+            url=f"{SITE}/{board}/cx/job-details?reqId={number}",
+            place="; ".join(dict.fromkeys(_place(place) for place in item.get("requisitionLocations") or [])),
             posted=utc_day(item.get("postingDate")),
         )
-        for item in items
+        for number, item in found.items()
     ]
+    return Newest(jobs, total) if total > len(jobs) else jobs
+
+
+async def _newest(question: str, ask: Callable[[str], Awaitable[Any]]) -> tuple[dict[str, dict], int]:
+    """The newest jobs, and how many the site has. If it stops answering, the first ones still count."""
+
+    async def part(question: str) -> tuple[dict[str, dict], int]:
+        data = await ask(question)
+        if not isinstance(data, dict) or not isinstance(data.get("jobRequisitions"), list):
+            raise SourceError("ADP sent an unexpected answer")
+        return {str(item["reqId"]): item for item in data["jobRequisitions"]}, int(data.get("count") or 0)
+
+    found, total = await part(question)
+    with suppress(SourceError):
+        for start in range(len(found), min(total, MOST), len(found) or MOST):
+            found |= (await part(question.replace("&$top=", f"&$skip={start}&$top=")))[0]
+    return found, total
+
+
+async def _let_its_page_ask(board: str, web: Web) -> tuple[dict[str, dict], int]:
+    """To others than its own page, the site can say that the list is empty."""
+    answers: list = []
+    async with web.chrome.open(f"{SITE}/{board}/cx", answers) as tab:
+        own = next((answer for answer in answers if "/apply-custom-filters" in answer.url), None)
+        if not own:
+            raise SourceError("ADP sent an unexpected answer")
+        headers = {name: own.request.headers[name] for name in OWN_HEADERS if name in own.request.headers}
+        return await _newest(own.url, lambda more: own.json() if more == own.url else tab.ask(more, headers))
+
+
+def _place(item: dict) -> str:
+    """The town, because the name can be the company's own, such as "Bastian-Noblesville HQ"."""
+    address = item.get("address") or {}
+    parts = [address.get("cityName")]
+    parts += [(address.get(part) or {}).get("longName") for part in ("countrySubdivisionLevel1", "country")]
+    return ", ".join(clean(part) for part in parts if part) or clean((item.get("nameCode") or {}).get("longName"))
 
 
 async def company(board: str, web: Web) -> str:
