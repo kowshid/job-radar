@@ -1,0 +1,47 @@
+name: Add links
+
+# Runs when the owner sends in the "Add career links" form. It works out the hiring system,
+# tries to read the jobs, saves the link, answers in the form and closes it.
+#
+# Everybody can open an issue in a public repo. Forms from other people start nothing here,
+# and jobradar/issues.py checks once more who sent a form.
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: add-links
+
+jobs:
+  add:
+    if: >-
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association) &&
+      contains(github.event.issue.body, '### Career page links')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt  # Google Chrome is already on GitHub's machines
+      - run: python -m jobradar issues-add "$RUNNER_TEMP/answers.json"
+      - run: scripts/save.sh "Add links"
+      - run: python -m jobradar issues-reply "$RUNNER_TEMP/answers.json"
+
+  publish:
+    needs: add
+    uses: ./.github/workflows/page.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

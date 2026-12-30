@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.DS_Store
+.idea/
+.env
+preview.html
+site/
+my-links.txt
+timer/node_modules/
+timer/.wrangler/
+timer/.dev.vars

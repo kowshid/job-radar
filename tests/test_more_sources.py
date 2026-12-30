@@ -1,0 +1,473 @@
+"""The systems that need a key, count in an odd way, or run on the company's own address.
+
+Each fake site has the habit that the real one showed when it was looked at in a browser.
+"""
+
+import json
+from datetime import date
+from html import escape
+
+import httpx
+import pytest
+
+from fake_sites import Internet
+from jobradar.models import Newest, SourceError
+from jobradar.sources import (
+    adp,
+    dayforce,
+    isolved,
+    myjobs,
+    oracle,
+    paycom,
+    paycor,
+    paylocity,
+    phenom,
+    radancy,
+    successfactors,
+    ukg,
+    zoho,
+)
+from test_adding import add
+from test_sources import ask, read
+
+GUID = "d30f5023-d13a-481d-a74b-946dc36ff36b"
+
+
+def answer(**data):
+    return httpx.Response(200, json=data)
+
+
+def test_oracle_reads_the_newest_100():
+    internet = Internet()
+
+    def site(request):
+        finder = request.url.params["finder"]
+        assert "siteNumber=CX_1," in finder and "sortBy=POSTING_DATES_DESC" in finder
+        jobs = [
+            {
+                "Id": str(n),
+                "Title": f"Job {n}",
+                "PostedDate": "2026-12-29",
+                "PrimaryLocation": "Troy, MI, United States",
+            }
+            for n in range(100)
+        ]
+        jobs[0] |= {"WorkplaceType": "Hybrid", "secondaryLocations": [{"Name": "Lansing, MI, United States"}]}
+        return answer(
+            items=[{"TotalJobsCount": 605, "requisitionList": jobs, "organizationsFacet": [{"Name": "Acme USA"}]}]
+        )
+
+    internet.sites["ebqb.fa.us2.oraclecloud.com"] = site
+    (board,) = oracle.find(
+        "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?mode=location"
+    )
+    jobs = read(oracle, board, internet)
+    assert isinstance(jobs, Newest) and (len(jobs), jobs.total) == (100, 605)
+    assert jobs[0].place == "Troy, MI, United States; Lansing, MI, United States (hybrid)"
+    assert jobs[1].url == "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1"
+    assert oracle.find("https://careers.oracle.com/en/sites/jobsearch/jobs") == ["eeho.fa.us2.oraclecloud.com/CX_45001"]
+
+
+@pytest.mark.parametrize("number_of_jobs", [0, 1, 99, 100, 101, 230])
+def test_adp_counts_from_1(number_of_jobs):
+    internet = Internet()
+
+    def site(request):
+        first, most = int(request.url.params["$skip"]), int(request.url.params["$top"])
+        numbers = [number for number in range(first, first + most) if 1 <= number <= number_of_jobs]
+        jobs = [
+            {
+                "itemID": f"9202125403515_{number}",
+                "requisitionTitle": "Security Engineer",
+                "postDate": "2026-12-30T03:20:00",
+                "customFieldGroup": {
+                    "dateFields": [{"dateValue": "2026-12-29T16:50Z", "nameCode": {"codeValue": "PostingDate"}}],
+                    "stringFields": [{"nameCode": {"codeValue": "ExternalJobID"}, "stringValue": str(number)}],
+                },
+                "requisitionLocations": [{"nameCode": {"shortName": " Grand Rapids, MI, US"}}] * 2,
+            }
+            for number in numbers
+        ]
+        return answer(jobRequisitions=jobs, meta={"totalNumber": number_of_jobs})
+
+    internet.sites["workforcenow.adp.com"] = site
+    link = "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=12cb-6e&amp;ccId=92_2&amp;lang=en_US"
+    assert adp.find(link) == ["12cb-6e/92_2"]
+    jobs = read(adp, "12cb-6e/92_2", internet)
+    assert len({job.id for job in jobs}) == number_of_jobs
+    if jobs:
+        assert (jobs[0].place, jobs[0].posted) == ("Grand Rapids, MI, US", date(2026, 12, 29))
+        assert jobs[0].url.endswith("recruitment.html?cid=12cb-6e&ccId=92_2&lang=en_US&jobId=1")
+
+
+@pytest.mark.parametrize(
+    "logo, name",
+    [
+        ("ADAC_Logotype - navy 4.png", "ADAC"),
+        ("2025_Waseyabek_Logo_Full-Logo_RGB (002).jpg", "Waseyabek"),
+        ("image001.png", ""),
+        (None, ""),
+    ],
+)
+def test_adp_only_has_the_logo_for_a_name(logo, name):
+    internet = Internet()
+    links = [{"linkTypeCode": {"codeValue": "IMG_LOGO", **({"shortName": logo} if logo else {})}}]
+    internet.sites["workforcenow.adp.com"] = lambda request: answer(contentLinks=links)
+    assert ask(adp.company, "a/b", internet) == name
+
+
+def test_myjobs_asks_for_a_key_first():
+    internet = Internet()
+    internet.sites["myjobs.adp.com"] = lambda request: answer(
+        name="Acme Logistics", myJobsToken="secret", properties={"myadpUrl": "https://my.adp.com"}
+    )
+
+    def list_of_jobs(request):
+        assert request.headers["myjobstoken"] == "secret"
+        start = int(request.url.params["$skip"])
+        jobs = [
+            {"reqId": str(n), "publishedJobTitle": "Mechanic", "postingDate": "2026-12-28T10:00:00Z"}
+            for n in range(start, min(start + 100, 130))
+        ]
+        return answer(count=130, jobRequisitions=jobs)
+
+    internet.sites["my.adp.com"] = list_of_jobs
+    assert myjobs.find("https://myjobs.adp.com/talcareers/cx") == ["talcareers"]
+    jobs = read(myjobs, "talcareers", internet)
+    assert len(jobs) == 130
+    assert jobs[0].url == "https://myjobs.adp.com/talcareers/cx/job-details?reqId=0"
+    internet.sites["myjobs.adp.com"] = lambda request: answer(
+        name="CCL Label External Career Site", myJobsToken="secret"
+    )
+    assert ask(myjobs.company, "cclcareers", internet) == "CCL Label"
+
+
+def ukg_site(number_of_jobs):
+    def site(request):
+        if request.method == "GET" and request.url.path == "/ACME/":
+            return httpx.Response(302, headers={"Location": f"https://recruiting.ultipro.com/ACME/JobBoard/{GUID}/?q="})
+        if request.method == "GET":
+            return httpx.Response(200, html="<title>Acme</title>")
+        search = json.loads(request.content)["opportunitySearch"]
+        assert search["OrderBy"][0]["Value"] == "postedDateDesc"
+        where = {"Address": {"City": "Troy", "State": {"Code": "MI"}, "Country": {"Name": "United States"}}}
+        return answer(
+            totalCount=number_of_jobs,
+            opportunities=[
+                {"Id": f"id-{n}", "Title": "Welder", "PostedDate": "2026-12-29T01:00:00Z", "Locations": [where, where]}
+                for n in range(search["Skip"], min(search["Skip"] + search["Top"], number_of_jobs))
+            ],
+        )
+
+    return site
+
+
+@pytest.mark.parametrize("number_of_jobs, read_jobs", [(0, 0), (52, 52), (100, 100), (400, 100)])
+def test_ukg_finds_the_board_and_reads_the_newest(number_of_jobs, read_jobs):
+    internet = Internet()
+    internet.sites["recruiting.ultipro.com"] = ukg_site(number_of_jobs)
+    assert ukg.find("https://recruiting.ultipro.com/ACME/") == ["recruiting.ultipro.com/ACME"]
+    jobs = read(ukg, "recruiting.ultipro.com/ACME", internet)
+    assert len(jobs) == read_jobs
+    assert isinstance(jobs, Newest) == (number_of_jobs > read_jobs)
+    if jobs:
+        assert jobs[0].place == "Troy, MI"
+
+
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:newton="http://www.newtonsoftware.com" version="1.0">
+  <title>Paycor Recruiting Feed</title><generator>Acme Foods</generator>
+  <entry><title>R&amp;D Chef</title>
+    <link rel="alternate" href="https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a78&amp;gnk=job&amp;gni=8a99"/>
+    <id>8a99</id><updated>2026-12-05T19:06:56Z</updated><published>2026-12-02T21:15:27Z</published>
+    <summary type="html">&lt;p&gt;Cook.&lt;/p&gt;</summary>
+    <newton:jobId>244</newton:jobId><newton:location>Holland</newton:location><newton:state>MI</newton:state></entry>
+</feed>"""
+
+
+def test_paycor():
+    internet = Internet()
+    internet.sites["recruitingbypaycor.com"] = lambda request: httpx.Response(
+        200, text=FEED, headers={"Content-Type": "application/atom+xml"}
+    )
+    assert paycor.find("https://recruitingbypaycor.com/career/CareerHome.action?clientId=8a78") == ["8a78"]
+    (job,) = read(paycor, "8a78", internet)
+    assert (job.title, job.place, job.posted) == ("R&D Chef", "Holland, MI", date(2026, 12, 2))
+    assert ask(paycor.company, "8a78", internet) == "Acme Foods"
+
+
+def test_paylocity():
+    internet = Internet()
+    item = {
+        "JobId": 77,
+        "JobTitle": "Cook",
+        "PublishedDate": "2026-12-28T00:00:00",
+        "JobLocation": {"City": "Grand Rapids", "State": "MI"},
+    }
+    data = json.dumps({"Jobs": [item], "x": "};"})
+    page = f"<title>Acme - Job Opportunities</title><script>window.pageData = {data};\nwindow.other = {{}};</script>"
+    internet.sites["recruiting.paylocity.com"] = lambda request: httpx.Response(200, html=page)
+    assert paylocity.find(f"https://recruiting.paylocity.com/Recruiting/Jobs/All/{GUID}/Acme") == [GUID]
+    (job,) = read(paylocity, GUID, internet)
+    assert (job.title, job.place, job.posted) == ("Cook", "Grand Rapids, MI", date(2026, 12, 28))
+    assert job.url == "https://recruiting.paylocity.com/Recruiting/Jobs/Details/77"
+
+
+def test_paycom_uses_the_key_on_the_page():
+    internet = Internet()
+    internet.sites["www.paycomonline.net"] = lambda request: httpx.Response(
+        200, html='<script>{"sessionJWT":"abc"}</script>'
+    )
+
+    def jobs(request):
+        assert request.headers["Authorization"] == "abc"
+        start = json.loads(request.content)["skip"]
+        items = [
+            {"jobId": n, "jobTitle": "Driver", "postedOn": "12/01/2026", "locations": "Troy, MI"}
+            for n in range(start, min(start + 100, 120))
+        ]
+        return answer(jobPostingPreviewsCount=120, jobPostingPreviews=items)
+
+    internet.sites["portal-applicant-tracking.us-cent.paycomonline.net"] = jobs
+    key = "BF658002A0129305455F6888202B70D5"
+    assert paycom.find(f"https://www.paycomonline.net/v4/ats/web.php/portal/{key}/career-page") == [key]
+    assert paycom.find(f"https://www.paycomonline.net/v4/ats/web.php/jobs?clientkey={key}&session_nonce=1") == [key]
+    found = read(paycom, key, internet)
+    assert (len(found), found[0].posted) == (120, date(2026, 12, 1))
+
+
+def test_dayforce_uses_a_key_and_its_cookie():
+    internet = Internet()
+
+    def site(request):
+        if "sitecontext" in request.url.path:
+            return answer(isoCultureCodes=["fr-CA", "en-US"], candidateCorrespondenceClientName="Acme Engineering")
+        if request.url.path == "/api/auth/csrf":
+            return httpx.Response(200, json={"csrfToken": "t1"}, headers={"Set-Cookie": "key=c1; Path=/"})
+        assert request.headers["X-CSRF-TOKEN"] == "t1" and "key=c1" in request.headers["Cookie"]
+        body = json.loads(request.content)
+        assert (body["clientNamespace"], body["jobBoardCode"], body["cultureCode"]) == (
+            "acme",
+            "CANDIDATEPORTAL",
+            "en-US",
+        )
+        start = body["paginationStart"]
+        items = [
+            {
+                "jobPostingId": n,
+                "jobTitle": "Architect",
+                "postingStartTimestampUTC": "2026-12-24T08:00:00+00:00",
+                "postingLocations": [{"formattedAddress": "Grand Rapids, MI, USA"}],
+            }
+            for n in range(start, min(start + 25, 60))
+        ]
+        return answer(maxCount=60, jobPostings=items)
+
+    internet.sites["jobs.dayforcehcm.com"] = site
+    assert dayforce.find("https://jobs.dayforcehcm.com/en-US/acme/CANDIDATEPORTAL") == ["acme/CANDIDATEPORTAL"]
+    assert dayforce.find("https://jobs.dayforcehcm.com/Acme/CANDIDATEPORTAL") == ["acme/CANDIDATEPORTAL"]
+    jobs = read(dayforce, "acme/CANDIDATEPORTAL", internet)
+    assert len(jobs) == 60
+    assert jobs[0].url == "https://jobs.dayforcehcm.com/en-US/acme/CANDIDATEPORTAL/jobs/0"
+
+
+def test_isolved():
+    internet = Internet()
+
+    def site(request):
+        if request.url.path == "/jobs/":
+            return httpx.Response(
+                200, html="<title>Acme Manufacturing Jobs</title><script>var x = {domainId : 4321};</script>"
+            )
+        assert request.url.path == "/core/jobs/4321"
+        return answer(
+            success=True,
+            data={
+                "jobs": [
+                    {
+                        "id": 9,
+                        "title": "Machinist",
+                        "city": "Troy",
+                        "abbreviation": "MI",
+                        "startDateRef": "Dec 12, 2026",
+                    }
+                ]
+            },
+        )
+
+    internet.sites["acme.isolvedhire.com"] = site
+    assert isolved.find("https://acme.isolvedhire.com/jobs/") == ["acme.isolvedhire.com"]
+    (job,) = read(isolved, "acme.isolvedhire.com", internet)
+    assert (job.title, job.place, job.posted) == ("Machinist", "Troy, MI", date(2026, 12, 12))
+
+
+def test_zoho():
+    internet = Internet()
+    item = {
+        "id": "55",
+        "Posting_Title": "QA Tester",
+        "City": "Dallas",
+        "State": "Texas",
+        "Remote_Job": True,
+        "Date_Opened": "2026-12-20",
+        "Publish": True,
+    }
+    data = escape(json.dumps([item, {**item, "id": "56", "Publish": False}]))
+    page = f'<input type="hidden" id="jobs" value="{data}">'
+    internet.sites["careers.acme.com"] = lambda request: httpx.Response(200, html=page)
+    board = zoho.find_in_page("https://careers.acme.com/jobs/Careers", page)
+    assert board == "careers.acme.com/jobs/Careers"
+    (job,) = read(zoho, board, internet)
+    assert (job.title, job.place, job.url) == (
+        "QA Tester",
+        "Dallas, Texas (remote)",
+        "https://careers.acme.com/jobs/Careers/55",
+    )
+
+
+ROW = (
+    '<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Troy-Welder-{0}/14{0:05}/" class="jobTitle-link">Welder {0}</a></span>'
+    '<div class="jobdetail-phone visible-phone"><span class="jobTitle visible-phone"><a class="jobTitle-link" href="/job/Troy-Welder-{0}/14{0:05}/">Welder {0}</a></span></div></td>'
+    '<td class="colLocation"><span class="jobLocation">Troy, MI, US</span></td><td class="colDate"><span class="jobDate">Dec {1}, 2026</span></td></tr>'
+)
+
+
+def successfactors_site(number_of_jobs):
+    def site(request):
+        assert request.url.params["sortColumn"] == "referencedate" and request.url.params["sortDirection"] == "desc"
+        path = request.url.path.strip("/").split("/")
+        start = int(path[3]) if path[0] == "go" and len(path) > 3 else int(request.url.params.get("startrow", 0))
+        rows = "".join(ROW.format(n, 28 - n // 10) for n in range(start, min(start + 25, number_of_jobs)))
+        label = f'<span class="paginationLabel">Results <b>1 - 25</b> of <b>{number_of_jobs:,}</b></span>'
+        return httpx.Response(
+            200,
+            html=f'<script src="//rmkcdn.successfactors.com/x.js"></script>{label}<table id="searchresults">{rows}</table>',
+        )
+
+    return site
+
+
+@pytest.mark.parametrize(
+    "link", ["https://career.acme.jobs/go/All-Jobs/3197201/", "https://career.acme.jobs/search?locale=en"]
+)
+@pytest.mark.parametrize("number_of_jobs, read_jobs", [(0, 0), (30, 30), (1310, 100)])
+def test_successfactors(link, number_of_jobs, read_jobs):
+    internet = Internet()
+    internet.sites["career.acme.jobs"] = successfactors_site(number_of_jobs)
+    board = successfactors.find_in_page(link, "rmkcdn.successfactors.com")
+    jobs = read(successfactors, board, internet)
+    assert len(jobs) == read_jobs
+    if jobs:
+        assert (jobs[0].id, jobs[0].title, jobs[0].place, jobs[0].posted) == (
+            "1400000",
+            "Welder 0",
+            "Troy, MI, US",
+            date(2026, 12, 28),
+        )
+    if number_of_jobs > read_jobs:
+        assert jobs.total == number_of_jobs
+
+
+def test_radancy_reads_every_page():
+    internet = Internet()
+
+    def site(request):
+        number = int(request.url.params["CurrentPage"])
+        rows = "".join(
+            f'<li><a href="/job/troy/teller/1732/{n}" data-job-id="{n}"><h2>Teller {n}</h2><span class="job-location">Troy, Michigan</span></a></li>'
+            for n in range((number - 1) * 100, min(number * 100, 250))
+        )
+        section = (
+            f'<section id="search-results" data-total-job-results="250" data-total-pages="3"><ul>{rows}</ul></section>'
+        )
+        return answer(results=section, filters="", hasJobs=True)
+
+    internet.sites["www.acmecareers.com"] = site
+    page = '<link href="//tbcdn.talentbrew.com/x.css"><section id="search-results" data-total-job-results="250">'
+    board = radancy.find_in_page("https://www.acmecareers.com/search-jobs", page)
+    jobs = read(radancy, board, internet)
+    assert len(jobs) == 250
+    assert (jobs[7].title, jobs[7].place) == ("Teller 7", "Troy, Michigan")
+    assert jobs[7].url == "https://www.acmecareers.com/job/troy/teller/1732/7"
+
+
+class Phenom:
+    """Jobs in two categories. The page of a category carries its first ten jobs."""
+
+    def __init__(self, sorts=True, category=""):
+        self.sorts, self.category = sorts, category
+        kinds = ["Nursing", "Support", "Support"]
+        self.jobs = [
+            {
+                "jobId": f"J{n}",
+                "title": f"Job {n}",
+                "category": kinds[n % 3],
+                "city": "Troy",
+                "state": "Michigan",
+                "postedDate": f"2026-{12 - n // 30:02}-{28 - n % 28:02}T00:00:00.000+0000",
+            }
+            for n in range(330)
+        ]
+
+    def __call__(self, request):
+        if request.method == "GET":
+            found = self.find({"category": [self.category]} if self.category else {})
+            data = {"eagerLoadRefineSearch": {"totalHits": len(found), "data": {"jobs": found[:10]}}}
+            page = f'phApp = {{"country":"us","locale":"en_us","baseUrl":"https:\\/\\/jobs.acme.org\\/"}}; phApp.ddo = {json.dumps(data)}; /* widgets */'
+            return httpx.Response(
+                200, html=f"<script>{page}</script>", headers={"Set-Cookie": "PLAY_CSRF_TOKEN=k1; Path=/"}
+            )
+        assert request.headers["x-csrf-token"] == "k1"
+        body = json.loads(request.content)
+        found = self.find(body["selected_fields"])
+        if self.sorts and body["sortBy"] == "Most recent":
+            found = sorted(found, key=lambda job: job["postedDate"], reverse=True)
+        return answer(
+            refineSearch={"totalHits": len(found), "data": {"jobs": found[body["from"] : body["from"] + body["size"]]}}
+        )
+
+    def find(self, ticked):
+        return [job for job in self.jobs if job["category"] in ticked.get("category", [job["category"]])]
+
+
+@pytest.mark.parametrize(
+    "site, link, total, read_jobs",
+    [
+        (Phenom(), "https://jobs.acme.org/us/en/search-results", 330, 100),
+        (Phenom(sorts=False), "https://jobs.acme.org/us/en/search-results", 330, 330),
+        (Phenom(category="Support"), "https://jobs.acme.org/c/support-jobs", 220, 100),
+    ],
+)
+def test_phenom(site, link, total, read_jobs):
+    internet = Internet()
+    internet.sites["jobs.acme.org"] = site
+    board = phenom.find_in_page(link, "phApp widgets")
+    jobs = read(phenom, board, internet)
+    assert (len({job.id for job in jobs}), getattr(jobs, "total", len(jobs))) == (read_jobs, total)
+    assert jobs[0].url == f"https://jobs.acme.org/job/{jobs[0].id}"
+    assert jobs[0].place == "Troy, Michigan"
+
+
+def test_phenom_notices_a_page_that_it_does_not_understand():
+    internet = Internet()
+    site = internet.sites["jobs.acme.org"] = Phenom(category="Support")
+    site.jobs[1]["category"] = "Other"  # now the jobs on the page don't share a category
+    site.find = lambda ticked: site.jobs[:50] if ticked else site.jobs
+    with pytest.raises(SourceError, match="its search has 330"):
+        read(phenom, "jobs.acme.org/c/support-jobs", internet)
+
+
+def test_a_system_on_the_company_s_own_address_is_recognised():
+    internet = Internet()
+    internet.sites["jobs.acme.org"] = Phenom(category="Support")
+    (outcome,), known = add("Acme https://jobs.acme.org/c/support-jobs", internet)
+    assert outcome.message == "Added Acme (Phenom, 220 open jobs)."
+    assert (known[0].system, known[0].board) == ("phenom", "jobs.acme.org/c/support-jobs")
+
+
+def test_when_the_guess_was_wrong_the_page_is_read_like_any_other():
+    internet = Internet()
+    jobs = "".join(f'<li><a href="/job/{n}/">Software Engineer {n}</a></li>' for n in range(5))
+    internet.add_page("https://acme.org/search-jobs", f"<script>var phApp = {{}}</script>{jobs}")
+    (outcome,), known = add("Acme https://acme.org/search-jobs", internet)
+    assert outcome.message == "Added Acme (web page, 5 open jobs)."

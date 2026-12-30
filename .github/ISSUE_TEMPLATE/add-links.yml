@@ -1,0 +1,14 @@
+name: Add career links
+description: Add companies to the nightly check. This only works for the owner of the repo.
+title: Add links
+body:
+  - type: textarea
+    id: links
+    attributes:
+      label: Career page links
+      description: One link on each line. You can put the company's name in front of it.
+      placeholder: |
+        https://www.sentinelone.com/jobs
+        Corewell Health https://spectrumhealth.wd5.myworkdayjobs.com/CorewellHealthCareers/
+    validations:
+      required: true

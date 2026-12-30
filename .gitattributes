@@ -1,0 +1,2 @@
+# When a company is added and another one removed at the same moment, keep both changes.
+links.csv merge=union
