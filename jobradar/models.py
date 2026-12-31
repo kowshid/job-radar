@@ -22,6 +22,10 @@ class NoConnection(SourceError):
     """The site did not answer at all. That is not a refusal, so a browser may still get through."""
 
 
+class TooHeavy(SourceError):
+    """Chrome needed more memory for a page than it may have. Alone, the page may still work."""
+
+
 def bad_answer(status: int) -> SourceError:
     """What an HTTP status means, in plain words."""
     if status in (401, 403):

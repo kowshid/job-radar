@@ -14,6 +14,7 @@ What the program remembers between nights:
     reports/<list>/<day>.json   what one email says, and who already got it
 
     private/                    passwords and keys, only for the user that runs the program
+    private/applications/       the jobs that each person applied to, see applications.py
 """
 
 from __future__ import annotations
@@ -33,14 +34,16 @@ from .links import save as save_links
 from .models import Job, Newest
 from .sources import UNKNOWN
 
-KEEP_GONE = 30  # days to remember a job that was taken down, in case it comes back
+# Days to remember a job that was taken down, in case it comes back. On a list that is only read in part,
+# it can also be further down. Some companies move their old jobs back to the top.
+KEEP_GONE, KEEP_UNSEEN = 30, 180
 MANY = 50  # so many jobs at once on a web page can mean that more of its list came into view
 OLD = 7  # days before the last reading
 FEW = 5  # a list with fewer jobs than this can be replaced as a whole in one day
 KEEP_REPORTS = 30  # days
 
 
-@dataclass
+@dataclass(slots=True)
 class Saved:
     first_seen: date
     gone: date | None
@@ -76,6 +79,7 @@ class Store:
         self.lists_folder = folder / "lists"
         self.jobs_folder = folder / "jobs"
         self.reports_folder = folder / "reports"
+        self.applications_folder = folder / "private" / "applications"
         self.links_file = folder / "links.csv"
         self.status_file = folder / "status.csv"
         self.config_file = folder / "config.yml"
@@ -197,6 +201,30 @@ def _any_left(saved: dict[str, Saved], jobs: list[Job]) -> bool:
     return min(len(before), len(jobs)) < FEW or any(job.id in saved for job in jobs)
 
 
+def is_old(job: Job, last_ok: date | None) -> bool:
+    """Whether it was there long before the last reading, by its own date."""
+    return bool(job.posted and last_ok and job.posted < last_ok - timedelta(days=OLD))
+
+
+def _end_of_the_new(jobs: list[Job], known: dict[str, Saved], web_page: bool) -> int:
+    """The place in a partly read list where the new jobs end, when it shows no dates.
+
+    A hiring system gives the newest jobs first. So the unknown jobs below the last known one were only out of sight.
+    A web page can have any order. If it also starts with the newest, most of its unknown jobs stand above nearly all
+    of the known ones. Otherwise it shows other old jobs each time, and only those above the first known one count.
+    """
+    known_at = [place for place, job in enumerate(jobs) if job.id in known]
+    if not known_at:
+        return len(jobs)
+    if not web_page:
+        return known_at[-1]
+    few = len(known_at) // 10
+    top = known_at[few]
+    unknown_above = top - few
+    unknown_below = known_at[-1] + 1 - len(known_at) - unknown_above
+    return top if unknown_above >= unknown_below else known_at[0]
+
+
 def compare(
     saved: dict[str, Saved] | None,
     jobs: list[Job],
@@ -210,8 +238,7 @@ def compare(
     when the site itself says it went live on `day`.
 
     When only the newest jobs of a long list were read, old ones move up into view as others are
-    taken down. Those are not new: they are dated before the last reading, or stand below every
-    job that is known already.
+    taken down. Those are not new: they are dated before the last reading, or stand too far down.
 
     An ordinary web page can show only the start of its list for a while, for example when its link
     to page 2 is broken. Jobs that it dates before last week were only out of sight. If it suddenly has
@@ -224,19 +251,19 @@ def compare(
         saved = None
     first_time = saved is None
     memory = dict(saved or {})
-    bottom = max((place for place, job in enumerate(jobs) if job.id in memory), default=len(jobs))
+    end = _end_of_the_new(jobs, memory, web_page)
     longer = web_page and sum(job.id not in memory for job in jobs) > max(MANY, len(memory))
 
     def is_new(place: int, job: Job) -> bool:
         if first_time:
             return bool(job.posted and job.posted >= day)
-        if web_page and job.posted and last_ok and job.posted < last_ok - timedelta(days=OLD):
+        if web_page and is_old(job, last_ok):
             return False
         if not longer and not isinstance(jobs, Newest):
             return True
         if job.posted and last_ok:
             return job.posted >= last_ok - timedelta(days=1)
-        return place < bottom and not longer
+        return place < end and not longer
 
     new = []
     for place, job in enumerate(jobs):
@@ -250,9 +277,10 @@ def compare(
                 new.append(job)
 
     still_open = {job.id for job in jobs}
+    keep = KEEP_UNSEEN if isinstance(jobs, Newest) else KEEP_GONE
     for job_id, known in list(memory.items()):
         if job_id not in still_open:
             known.gone = known.gone or day
-            if (day - known.gone).days > KEEP_GONE:
+            if (day - known.gone).days > keep:
                 del memory[job_id]
     return new, memory

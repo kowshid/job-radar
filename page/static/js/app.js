@@ -1,5 +1,6 @@
-// Starts the page, and switches between the lists, and between new jobs, companies, job titles and settings.
+// Starts the page, and switches between the lists, and between the pages: new jobs, applications and so on.
 
+import { applications } from "./applications.js";
 import { Companies } from "./companies.js";
 import { ask, el, field, form, note } from "./dom.js";
 import { jobs } from "./jobs.js";
@@ -7,6 +8,7 @@ import { settings } from "./settings.js";
 import { titles } from "./titles.js";
 
 const FOR_ALL_LISTS = new Map([
+  ["applications", applications],
   ["titles", titles],
   ["settings", settings],
 ]);

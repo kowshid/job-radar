@@ -3,8 +3,8 @@
 It is a plain Chrome without a window. It does not hide that it is run by a program, so a site
 that doesn't want that can say no. Such a site is listed under "Could not check".
 
-Chrome takes most of the memory of the nightly run. So it opens few pages at a time, and it is closed
-whenever no page needs it.
+Chrome takes most of the memory of the nightly run. So it opens few pages at a time, tidies up before it turns
+to the next part of a list, and is closed whenever no page needs it.
 """
 
 from __future__ import annotations
@@ -18,13 +18,13 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from typing import Any
 
-from playwright.async_api import Browser, Error, Page, async_playwright
+from playwright.async_api import Browser, Error, Locator, Page, async_playwright
 from playwright.async_api import TimeoutError as TooSlow
 
-from .models import SourceError, bad_answer
+from .models import SourceError, TooHeavy, bad_answer
 from .pages import PEOPLE_ONLY, is_waiting_room
 
-TABS = 2  # pages open at the same time
+TABS = 2  # pages open at the same time. `alone` counts on this number
 SMALLER = [  # what makes Chrome take less memory
     "--blink-settings=imagesEnabled=false",
     "--disable-gpu",
@@ -44,9 +44,16 @@ CRASHED = re.compile(r"crashed|has been closed")
 NO_CHROME = "this page needs Google Chrome, and it is not on this computer"
 NOT_STARTED = "this page needs Google Chrome, and it did not start"
 
-# Asks for the newest jobs first, on sites that let people choose.
-SORT = """() => {
-  const words = /^(?:sort by:? )?(?:newest(?: first| to oldest)?|most recent|latest|date posted|posted date|posting date|(?:post(?:ed|ing) )?date \\(?(?:newest|new to old|desc).*)$/i;
+# What a list of ways to sort says, and its choice for the newest jobs first
+SORT_BY = re.compile(r"\bsort|\border by\b", re.I)
+NEWEST = re.compile(
+    r"^(?:sort(?:ed)? by:? )?(?:newest(?: first| to oldest)?|most recent|latest|date posted|posted date|posting date"
+    r"|(?:post(?:ed|ing) )?date \(?(?:newest|new to old|desc).*)$",
+    re.I,
+)
+# Makes that choice in the usual form fields.
+SORT = """newest => {
+  const words = new RegExp(newest, "i");
   for (const list of document.querySelectorAll("select")) {
     const option = [...list.options].find(option => words.test(option.text.trim()));
     if (option && !option.selected) {
@@ -126,6 +133,7 @@ class Chrome:
         self._browser: Browser | None = None
         self._changing = asyncio.Lock()  # while it starts or closes
         self._tabs = asyncio.Semaphore(TABS)
+        self._alone = asyncio.Lock()
         self._wanted = 0  # pages that are open or wait for their turn
 
     async def close(self) -> None:
@@ -180,11 +188,19 @@ class Chrome:
         except (TimeoutError, TooSlow):
             raise SourceError("the page took too long in Chrome") from None
         except Error as error:
+            if CRASHED.search(error.message):
+                raise TooHeavy("the page took too much memory in Chrome") from None
             reason = re.search(r"net::(ERR_\w+)", str(error))  # which of the two hung up, and why
             raise SourceError("Chrome could not open the page" + (f" ({reason[1]})" if reason else "")) from None
         finally:
             self._wanted -= 1
             await self.close()
+
+    @asynccontextmanager
+    async def alone(self) -> AsyncIterator[None]:
+        """Only one page at a time for a while, because a heavy page can need all the memory."""
+        async with self._alone, self._tabs:
+            yield
 
 
 @contextmanager
@@ -194,7 +210,7 @@ def _can_be_gone() -> Iterator[None]:
         yield
     except Error as error:
         if CRASHED.search(error.message):
-            raise SourceError("the page took too much memory in Chrome") from None
+            raise
 
 
 class Tab:
@@ -241,7 +257,7 @@ class Tab:
                     found.append((frame.url, await frame.content()))
         return found
 
-    async def _try(self, script: str, value: int | None = None) -> bool:
+    async def _try(self, script: str, value: int | str | None = None) -> bool:
         """Run a script in the page and in the pages inside it, until it has done something in one of them."""
         for frame in self._page.frames:
             with _can_be_gone():
@@ -258,13 +274,33 @@ class Tab:
             raise SourceError("the page got no answer from its server") from None
 
     async def sort_by_date(self) -> bool:
-        return await self._try(SORT)
+        """Ask for the newest jobs first, on sites that let people choose."""
+        return await self._try(SORT, NEWEST.pattern) or await self._sort_in_a_menu()
+
+    async def _sort_in_a_menu(self) -> bool:
+        """Many sites draw a list of choices themselves, and it is only there after a click."""
+        for frame in self._page.frames:
+            button = frame.get_by_role("button", name=SORT_BY).and_(frame.locator("[aria-haspopup]"))
+            menu = frame.get_by_role("combobox", name=SORT_BY).or_(button).first
+            choices = [frame.get_by_role(role, name=NEWEST) for role in ("option", "menuitem", "menuitemradio")]
+            with _can_be_gone():
+                if await menu.is_visible() and await menu.evaluate("menu => menu.tagName") != "SELECT":
+                    try:
+                        await _press(menu)
+                        await _press(choices[0].or_(choices[1]).or_(choices[2]).first)
+                    except TooSlow:  # it has no such choice
+                        await self._page.keyboard.press("Escape")
+                        continue
+                    await self._settle()
+                    return True
+        return False
 
     async def show_most(self) -> bool:
         return await self._try(SHOW_MOST)
 
     async def press_more(self, skip: int = 0) -> bool:
         """Press "Next" or "Load more", or else the number of the next page. False when there is nothing to press."""
+        await self._page.request_gc()  # by itself, Chrome keeps what the last pages left behind for a long time
         if await self._try(PRESS, skip):
             return True
         if await self._try(TURN_TO, self._number + 1):
@@ -284,6 +320,14 @@ class Tab:
                 return
             size = now
             await self._page.wait_for_timeout(700)
+
+
+async def _press(item: Locator) -> None:
+    """Click it like a person, or directly when something is in front of it, such as a question about cookies."""
+    try:
+        await item.click(timeout=3000)
+    except TooSlow:
+        await item.dispatch_event("click", timeout=1000)
 
 
 async def _try_it(address: str) -> None:

@@ -11,8 +11,8 @@ from zipfile import ZipFile
 import pytest
 
 from jobradar import record
-from jobradar.chrome import NO_CHROME
-from jobradar.models import SourceError
+from jobradar.chrome import NO_CHROME, Tab
+from jobradar.models import Newest, SourceError
 from jobradar.sources import chrome, myjobs
 from jobradar.web import Web
 
@@ -33,6 +33,26 @@ PAGES = {
 <ul id="jobs"><li><a href="/job/1">Software Engineer 1</a></li></ul><script>
   document.querySelector("#sort").onchange = event =>
     setTimeout(() => (document.querySelector("#jobs").innerHTML = `<li><a href="/job/2">Data Analyst, ${event.target.value} team</a></li>`), 200);
+</script>""",
+    "/menu": """<p id="by">Sort by</p><div role="combobox" aria-labelledby="by" tabindex="0">Most Relevant</div>
+<ul id="jobs"><li><a href="/job/1">Software Engineer 1</a></li></ul><script>
+  document.querySelector("[role=combobox]").onclick = () => setTimeout(() => {
+    document.body.insertAdjacentHTML("beforeend", `<ul role="listbox"><li role="option">Most Relevant</li><li role="option">Most Recent</li></ul>`);
+    document.querySelector("[role=option]:last-child").onclick = () => {
+      document.querySelector("[role=listbox]").remove();
+      document.querySelector("#jobs").innerHTML = `<li><a href="/job/2">Data Analyst</a></li>`;
+    };
+  }, 200);
+</script><div style="position: fixed; inset: 0; background: white">Do you accept cookies?</div>""",
+    "/button": """<main></main><ul id="jobs"><li><a href="/job/1">Software Engineer 1</a></li></ul><script>
+  const part = document.querySelector("main").attachShadow({ mode: "open" });
+  part.innerHTML = `<button>Sort by title</button> <button aria-haspopup="menu">Sort: Relevance</button>`;
+  part.querySelector("button").onclick = () => document.querySelector("#jobs").remove();
+  part.querySelector("[aria-haspopup]").onclick = () => {
+    part.innerHTML += `<div role="menu"><div role="menuitemradio">Relevance</div><div role="menuitemradio">Newest first</div></div>`;
+    part.querySelector("[role=menuitemradio]:last-child").onclick = () =>
+      (document.querySelector("#jobs").innerHTML = `<li><a href="/job/2">Data Analyst</a></li>`);
+  };
 </script>""",
     "/numbers": """<select id="radius"><option>10</option><option>50</option></select>
 <select id="size"><option>10</option><option selected>20</option><option>50</option></select>
@@ -130,6 +150,11 @@ def test_reads_what_a_script_draws(site):
 
 def test_asks_for_the_newest_jobs(site):
     assert [job.title for job in read(f"{site}/sorted")] == ["Data Analyst, new team"]
+
+
+@pytest.mark.parametrize("page", ["menu", "button"])
+def test_asks_for_the_newest_jobs_in_a_menu_that_the_site_draws(site, page):
+    assert [job.title for job in read(f"{site}/{page}")] == ["Data Analyst"]
 
 
 def test_turns_to_the_next_number(site):
@@ -266,20 +291,53 @@ def test_chrome_is_only_there_while_a_page_needs_it(site):
     assert browser is None
 
 
-def test_a_page_that_takes_too_much_memory(site):
-    """The server then stops the part of Chrome that has this page. The next page can still be read."""
+@pytest.fixture
+def heavy(monkeypatch):
+    """Stops the page with "Load more" at some of the presses, as a server does when Chrome takes too much memory.
+    Returns the numbers of these presses, and how many pages were open at each one."""
+    stop_at, open_pages, press = set(), [], Tab.press_more
+
+    async def pressed(tab, skip=0):
+        if tab._page.url.endswith("/careers"):
+            open_pages.append(len(tab._page.context.browser.contexts))
+            if len(open_pages) in stop_at:
+                await tab._page.close()  # this looks the same from here
+        return await press(tab, skip)
+
+    monkeypatch.setattr(Tab, "press_more", pressed)
+    return stop_at, open_pages
+
+
+def test_a_heavy_page_gets_a_second_try_alone(site, heavy):
+    stop_at, open_pages = heavy
+    stop_at.add(1)
 
     async def run():
         async with Web() as web:
-            with pytest.raises(SourceError, match="too much memory"):
-                async with web.chrome.open(f"{site}/careers") as tab:
-                    await tab._page.close()  # this looks the same from outside
-                    await tab.press_more()
-            return await chrome.read(f"{site}/careers", web)
+            return await asyncio.gather(*(chrome.read(site + page, web) for page in ["/careers", *["/numbers"] * 4]))
 
     try:
-        assert len(asyncio.run(run())) == 16
+        first, *others = asyncio.run(run())
     except SourceError as error:
         if str(error) == NO_CHROME:
             pytest.skip("there is no Chrome here")
         raise
+    assert (len(first), isinstance(first, Newest)) == (16, False)
+    assert [len(jobs) for jobs in others] == [120] * 4
+    assert open_pages[0] == 2 and set(open_pages[1:]) == {1}
+
+
+def test_a_page_that_is_too_heavy_again(site, heavy, monkeypatch):
+    """What was read until then counts, but only as a part of the list."""
+    stop_at, _ = heavy
+    stop_at.update({1, 3})
+    jobs = read(f"{site}/careers")
+    assert (len(jobs), isinstance(jobs, Newest)) == (11, True)
+
+    async def stopped(tab):
+        await tab._page.close()
+        await tab._page.content()
+
+    monkeypatch.setattr(Tab, "sort_by_date", stopped)
+    with pytest.raises(SourceError, match="too much memory"):
+        read(f"{site}/careers")

@@ -7,7 +7,7 @@ Description=Job Radar, all parts of it together
 CPUWeight=idle
 CPUQuota=100%
 IOWeight=1
-# When this is not enough, the page that Chrome is reading at that moment is given up.
-MemoryMax=1G
+# When this is not enough, Chrome loses the page that needs the most, and that page gets one more try.
+MemoryMax=1536M
 MemorySwapMax=0
 TasksMax=500

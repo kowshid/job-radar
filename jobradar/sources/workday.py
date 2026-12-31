@@ -1,11 +1,9 @@
-"""Workday: 20 jobs a page, so a site with 2,000 jobs takes 100 requests.
+"""Workday: 20 jobs a page, the newest first.
 
-Three habits of Workday shape this file:
+Workday soon refuses a computer that asks for much. So only the newest jobs are read: the pages from the top until
+the jobs are more than a week old, and never more than 100 jobs. That takes one or two requests for most companies.
 
-1. A new job can be on any page, so every page is read, every time.
-2. One search never shows more than 2,000 jobs. For bigger sites the search is repeated
-   for each value of one filter (for example each job type) and the results are combined.
-3. Only the first page gives the true number of jobs. Later pages say 0.
+When a link has search words in it, the best matches come first. Then a new job can be on any page, so all are read.
 """
 
 from __future__ import annotations
@@ -16,12 +14,14 @@ from datetime import date, datetime, timedelta, timezone
 from html import unescape
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from ..models import Job, SourceError
+from ..models import Job, Newest, SourceError
 from ..text import clean, utc_day, with_mode
-from ..web import Web, all_of
+from ..web import Web
 
 NAME = "Workday"
 PAGE = 20  # asking for more returns an empty page
+NEWEST = 100  # the most jobs that are read from the top
+OLD = 7  # days
 MOST = 2000  # the most jobs that one search shows
 
 # "en-US/" or "en/" in front of the site's name. A two-letter site name, as in /US/job/..., is not a language.
@@ -55,10 +55,9 @@ class Site:
 
 @dataclass
 class Page:
-    total: int
+    total: int  # only the first page says it
     count: int
     jobs: dict[str, Job]
-    filters: list
 
 
 def find(text: str) -> list[str]:
@@ -95,43 +94,37 @@ def open_site(board: str) -> Site:
 
 async def read(board: str, web: Web) -> list[Job]:
     site = open_site(board)
-    return list((await _search(site, site.filters, web)).values())
+    page = await _page(site, 0, web)
+    total, seen, jobs = page.total, page.count, page.jobs
+    end = min(total or MOST, MOST)
+    while page.count == PAGE and seen < end:
+        if not site.words and (seen >= NEWEST or _is_old(page)):
+            break
+        try:
+            page = await _page(site, seen, web)
+        except SourceError:
+            if site.words:
+                raise
+            break  # the newest jobs are there, and that is better than nothing
+        seen += page.count
+        jobs |= page.jobs
+    if (page.count < PAGE or seen >= end) and seen >= min(total, MOST) * 0.9:
+        return list(jobs.values())
+    if site.words:
+        raise SourceError(f"only {seen} of {total} jobs could be read")
+    return Newest(list(jobs.values()), max(total, seen))
 
 
-async def _search(site: Site, filters: dict, web: Web, depth: int = 0) -> dict[str, Job]:
-    """Read every job of one search."""
-    first = await _page(site, filters, 0, web)
-    jobs, seen = dict(first.jobs), first.count
-
-    if first.total >= MOST and depth < 3:
-        name, values = _best_split(first.filters, filters)
-        for value in values:
-            jobs |= await _search(site, {**filters, name: [value]}, web, depth + 1)
-        if len(jobs) >= first.total:
-            return jobs
-
-    if first.total > PAGE:
-        starts = range(PAGE, min(first.total, MOST), PAGE)
-        for page in await all_of(_page(site, filters, start, web) for start in starts):
-            jobs.update(page.jobs)
-            seen += page.count
-        expected = min(first.total, MOST)
-        if seen < expected * 0.9:
-            raise SourceError(f"only {seen} of {expected} jobs could be read")
-    else:
-        # No total, or a full first page that claims to be the last: walk on until a page is short.
-        count, start = first.count, PAGE
-        while count == PAGE and start < MOST:
-            page = await _page(site, filters, start, web)
-            jobs.update(page.jobs)
-            count, start = page.count, start + PAGE
-    return jobs
+def _is_old(page: Page) -> bool:
+    """Whether everything after this page is old. Some companies hide the dates, and then nobody knows."""
+    dates = [job.posted for job in page.jobs.values() if job.posted]
+    return bool(dates) and dates[-1] < _today() - timedelta(days=OLD)
 
 
-async def _page(site: Site, filters: dict, start: int, web: Web) -> Page:
+async def _page(site: Site, start: int, web: Web) -> Page:
     data = await web.post_json(
         f"{site.api}/jobs",
-        {"appliedFacets": filters, "limit": PAGE, "offset": start, "searchText": site.words},
+        {"appliedFacets": site.filters, "limit": PAGE, "offset": start, "searchText": site.words},
     )
     if not isinstance(data, dict) or not isinstance(data.get("jobPostings"), list):
         raise SourceError("Workday sent an unexpected answer")
@@ -158,37 +151,17 @@ async def _page(site: Site, filters: dict, start: int, web: Web) -> Page:
             posted=_day_from_words(item.get("postedOn")),
         )
         jobs[job.id] = job
-    return Page(total, len(items), jobs, data.get("facets") or [])
+    return Page(total, len(items), jobs)
 
 
-def _best_split(groups: list, used: dict) -> tuple[str, list[str]]:
-    """Pick the filter whose values cover the most jobs, in the fewest searches."""
-    choices = []
-    for name, values in _flat(groups):
-        counts = [int(value.get("count") or 0) for value in values]
-        if name not in used and len(values) > 1:
-            choices.append((sum(counts), -len(values), name, [value["id"] for value in values]))
-    if not choices:
-        return "", []
-    _, _, name, ids = max(choices, key=lambda choice: choice[:2])
-    return name, ids
-
-
-def _flat(groups: list):
-    """Some filters, such as places, are groups of filters."""
-    for group in groups:
-        values = [value for value in group.get("values") or [] if isinstance(value, dict)]
-        nested = [value for value in values if value.get("values")]
-        if nested:
-            yield from _flat(nested)
-        elif group.get("facetParameter") and values and all(value.get("id") for value in values):
-            yield group["facetParameter"], values
+def _today() -> date:
+    return datetime.now(timezone.utc).date()
 
 
 def _day_from_words(words: str | None, today: date | None = None) -> date | None:
     """Workday writes "Posted Today" or "Posted 5 Days Ago". Some companies hide it."""
     words = clean(words).lower()
-    today = today or datetime.now(timezone.utc).date()
+    today = today or _today()
     if "today" in words:
         return today
     if "yesterday" in words:
@@ -208,7 +181,7 @@ async def company(board: str, web: Web) -> str:
 async def _employer(board: str, web: Web) -> str:
     """Most sites only name the company in the record of a job, sometimes after a number, as in "100 Acme, Inc."."""
     site = open_site(board)
-    for job in (await _page(site, site.filters, 0, web)).jobs.values():
+    for job in (await _page(site, 0, web)).jobs.values():
         data = await web.get_json(site.api + job.url.removeprefix(site.home))
         return re.sub(r"^[\W\d_]+", "", clean((data.get("hiringOrganization") or {}).get("name")))
     return ""

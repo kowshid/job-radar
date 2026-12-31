@@ -1,6 +1,8 @@
 """Plays several nights in a row and checks what each email would say."""
 
 import asyncio
+import json
+import random
 import threading
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone
@@ -73,7 +75,7 @@ def test_first_night_shows_jobs_that_the_site_dates_today(nights):
     assert titles(nights.run()) == [("Startup", "DevOps Engineer")]
 
 
-def test_new_job_on_a_later_page_is_found_once(nights):
+def test_new_job_is_found_once(nights):
     nights.run()
     nights.hospital.post(500, "DevOps Engineer", day="2026-12-21")
     nights.hospital.post(501, "Nurse")
@@ -244,12 +246,13 @@ def test_running_out_of_time_skips_no_one_for_good(nights):
 
 def test_clock(monkeypatch):
     at = lambda *parts: datetime(2026, 12, *parts, tzinfo=timezone.utc)
-    assert clock.report_day(at(31, 5, 0)) == date(2026, 12, 30)
+    assert (clock.READ_AT, clock.SEND_AT) == (time(6), time(7))
+    assert clock.report_day(at(31, 6, 0)) == date(2026, 12, 30)
     assert clock.report_day(at(31, 17, 30)) == date(2026, 12, 30)
-    assert clock.report_day(at(31, 3, 59)) == date(2026, 12, 29)
-    assert clock.report_day(at(31, 4, 0)) == date(2026, 12, 30)
-    assert clock.send_time(date(2026, 12, 31)) == datetime(2027, 1, 1, 6, tzinfo=timezone.utc)
-    assert (clock.us_day(at(31, 5, 59)), clock.us_day(at(31, 6, 0))) == (date(2026, 12, 30), date(2026, 12, 31))
+    assert clock.report_day(at(31, 4, 59)) == date(2026, 12, 29)
+    assert clock.report_day(at(31, 5, 0)) == date(2026, 12, 30)
+    assert clock.send_time(date(2026, 12, 31)) == datetime(2027, 1, 1, 7, tzinfo=timezone.utc)
+    assert (clock.us_day(at(31, 7, 59)), clock.us_day(at(31, 8, 0))) == (date(2026, 12, 30), date(2026, 12, 31))
     assert time(1) <= clock.READ_AT < clock.SEND_AT <= time(12)  # other times need more changes in clock.py
 
     monkeypatch.setattr(clock, "READ_AT", time(11))
@@ -259,9 +262,9 @@ def test_clock(monkeypatch):
     assert clock.send_time(date(2026, 12, 30)) == at(31, 11, 30)
 
 
-@pytest.mark.parametrize("hour, shown", [(5, "2026-12-21"), (17, "2026-12-22")])
+@pytest.mark.parametrize("hour, shown", [(6, "2026-12-21"), (17, "2026-12-22")])
 def test_a_job_is_not_dated_after_the_day_in_the_us(nights, monkeypatch, hour, shown):
-    """At 05:00 UTC on December 22, it is still December 21 in the US. When a run is late, it can be December 22."""
+    """At 06:00 UTC on December 22, it is still December 21 in most of the US. When a run is late, it can be the 22nd."""
     nights.run()
     monkeypatch.setattr("jobradar.collect.now", lambda: datetime(2026, 12, 22, hour, tzinfo=timezone.utc))
     nights.greenhouse.post("startup", 2, "DevOps Engineer", published="2026-12-22T03:30:00Z")
@@ -272,28 +275,79 @@ def test_a_job_is_not_dated_after_the_day_in_the_us(nights, monkeypatch, hour, s
 def test_at_most_100_new_jobs_from_one_site(nights):
     nights.run()
     for number in range(100, 230):
-        nights.hospital.post(number, "Nurse", words="Posted Yesterday" if number < 200 else "Posted Today")
+        nights.greenhouse.post("startup", number, "Designer", published=f"2026-12-{20 + number // 200}T09:00:00Z")
     for number in range(300, 305):
-        nights.hospital.post(number, "DevOps Engineer", words="Posted 3 Days Ago")
-    nights.greenhouse.post("startup", 2, "DevOps Engineer")
+        nights.greenhouse.post("startup", number, "DevOps Engineer", published="2026-12-18T09:00:00Z")
+    nights.hospital.post(500, "DevOps Engineer")
     report = nights.run()
-    hospital = [job for job in report["jobs"] if job["company"] == "Hospital"]
-    assert len(hospital) == 100
-    assert sum(job["title"] == "DevOps Engineer" for job in hospital) == 5
-    assert len([job for job in report["jobs"] if job["company"] == "Startup"]) == 1
-    assert report["cut"] == [{"company": "Hospital", "url": HOSPITAL.url, "new": 135, "or_more": False}]
+    startup = [job for job in report["jobs"] if job["company"] == "Startup"]
+    assert len(startup) == 100
+    assert sum(job["title"] == "DevOps Engineer" for job in startup) == 5
+    assert sum(job["posted"] == "2026-12-21" for job in startup) == 30
+    assert len([job for job in report["jobs"] if job["company"] == "Hospital"]) == 1
+    assert report["cut"] == [{"company": "Startup", "url": STARTUP.url, "new": 135, "or_more": False}]
     assert nights.run()["jobs"] == []  # the others are not kept for the next day
 
 
 def test_reading_the_same_day_twice_keeps_to_100(nights):
     nights.run()
     for number in range(100, 190):
-        nights.hospital.post(number)
+        nights.greenhouse.post("startup", number, "Designer")
     nights.run()
     nights.night -= 1
     for number in range(200, 290):
-        nights.hospital.post(number)
+        nights.greenhouse.post("startup", number, "Designer")
     assert len(nights.run()["jobs"]) == 100
+
+
+@pytest.mark.parametrize("dates", [True, False])
+def test_only_the_newest_jobs_of_a_big_hospital_are_read(tmp_path, dates):
+    nights = Nights(tmp_path, links=[HOSPITAL], dates=dates)
+    for number in range(100, 400):
+        nights.hospital.post(number, words="Posted 20 Days Ago")
+    assert nights.run()["open_jobs"] == 330
+    for number in range(500, 530):
+        nights.hospital.post(number, words="Posted Yesterday")
+    nights.hospital.jobs.append(nights.hospital.jobs.pop(320))  # an old one that is posted again
+    nights.hospital.jobs[-1]["words"] = "Posted Today"
+    report = nights.run()
+    assert (len(report["jobs"]), report["open_jobs"], report["cut"]) == (30, 360, [])
+    for number in range(600, 750):
+        nights.hospital.post(number)
+    report = nights.run()
+    assert len(report["jobs"]) == 100
+    assert report["cut"] == [{"company": "Hospital", "url": HOSPITAL.url, "new": 100, "or_more": True}]
+
+
+def test_an_old_job_that_is_posted_again_after_months_is_not_new(tmp_path):
+    """It can be out of sight for that long, because only the newest jobs are read. The hospital hides its dates."""
+    nights = Nights(tmp_path, links=[HOSPITAL])
+    for number in range(100, 300):
+        nights.hospital.post(number)
+    nights.run()
+    old = nights.hospital.jobs[-1]
+    for night in range(1, 100):
+        if night == 50:
+            nights.hospital.jobs.remove(old)
+            nights.hospital.jobs.append(old)
+        for number in range(5):
+            nights.hospital.post(1000 + 10 * night + number)
+        assert len(nights.run()["jobs"]) == 5
+
+
+def test_a_run_that_is_stopped_loses_nothing(nights, monkeypatch):
+    nights.run()
+    nights.hospital.post(500, "DevOps Engineer")
+
+    async def stopped(*_):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr("jobradar.collect._look_up", stopped)
+        with pytest.raises(KeyboardInterrupt):
+            nights.run()
+    nights.night -= 1
+    assert titles(nights.run()) == [("Hospital", "DevOps Engineer")]
 
 
 class NewestOnly:
@@ -363,6 +417,45 @@ def test_an_old_job_that_a_page_did_not_show_before_is_not_new(tmp_path):
     day = nights.run()["day"]
     show({**{n: "12/1/2026" for n in range(100, 115)}, 200: f"{day[5:7]}/{day[8:]}/{day[:4]}"})
     assert titles(nights.run()) == [("Cars", "Welder 200")]
+
+
+def test_a_job_whose_own_page_shows_an_old_day_is_not_new(tmp_path):
+    """The list of this site shows no days."""
+    nights = Nights(tmp_path, links=[CARS])
+    days = {n: "2026-12-01" for n in range(12)}
+
+    def answer(request):
+        if request.url.path == "/en/jobs":
+            jobs = [f'<h2><a href="/en/jobs/{n}/devops">DevOps Engineer {n}</a></h2>' for n in days]
+            return httpx.Response(200, html="".join(jobs))
+        number = int(request.url.path.split("/")[3])
+        posting = {"@type": "JobPosting", "title": f"DevOps Engineer {number}", "datePosted": days[number]}
+        return httpx.Response(200, html=f'<script type="application/ld+json">{json.dumps(posting)}</script>')
+
+    nights.internet.sites["cars.com"] = answer
+    nights.run()
+    days.update({20: "2026-12-05", 21: "2026-12-21"})
+    assert titles(nights.run()) == [("Cars", "DevOps Engineer 21")]
+
+
+@pytest.mark.parametrize("total", [440, 1200])
+def test_a_long_web_page_in_no_order_has_few_false_new_jobs(tmp_path, total):
+    """It is only read in part, and each time that part has other old jobs in it."""
+    nights = Nights(tmp_path, links=[replace(CARS, system="chrome")])
+    everything, order = range(total), random.Random(1)
+
+    def show(numbers):
+        jobs = [f'<h2><a href="/en/jobs/jr-2026{number:05}/welder">Welder {number}</a></h2>' for number in numbers]
+        nights.internet.drawn[CARS.url] = ["".join(jobs[at : at + 20]) for at in range(0, 400, 20)]
+        return [title for _, title in titles(nights.run())]
+
+    show(order.sample(everything, total))
+    for _ in range(3):
+        assert len(show(order.sample(everything, total))) <= 10  # and not a hundred
+    # Then it can be sorted. The old jobs that were never seen are still not new.
+    assert {"Welder 7000", "Welder 7001"} <= set(found := show([7000, 7001, *everything])) and len(found) <= 10
+    # One old job always stays at the top.
+    assert show([7000, 7003, 7002, 7001, *everything]) == ["Welder 7002", "Welder 7003"]
 
 
 def test_a_web_page_that_shows_more_of_its_list_has_no_new_jobs(tmp_path):

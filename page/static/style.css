@@ -22,6 +22,7 @@
   --rule: #a9b5b9;
   --match: #f2b234;
   --warning: #a3262e;
+  --good: #1f6f4a;
   --focus: #1f5fa8;
   --edge: max(24px, calc((100vw - 1160px) / 2 + 24px)); /* lines the header up with the page */
 }
@@ -34,6 +35,7 @@
     --soft: #a9b9c0;
     --rule: #475861;
     --warning: #ff9c96;
+    --good: #7fd1a6;
     --focus: #74aef0;
   }
 }
@@ -194,6 +196,10 @@ main {
   font-size: 13px;
 }
 
+output {
+  line-height: 40px;
+}
+
 small {
   color: var(--soft);
   font-size: 13px;
@@ -221,6 +227,11 @@ textarea {
   height: auto;
   padding-block: 8px;
   resize: vertical;
+}
+
+::placeholder {
+  color: var(--soft);
+  opacity: 0.75;
 }
 
 input[type="checkbox"] {
@@ -394,7 +405,7 @@ h2 {
 
 .jobs li {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 4fr);
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 4fr) 128px;
   align-items: baseline;
   gap: 24px;
   padding: 10px 12px;
@@ -406,17 +417,44 @@ h2 {
   border-color: var(--match);
 }
 
-.jobs a {
+.jobs > li > a,
+.job a {
   font-weight: 700;
   text-decoration: none;
 }
 
-.jobs a:hover {
+.jobs > li > a:hover,
+.job a:hover {
   text-decoration: underline;
 }
 
-.jobs span:last-child {
+.place,
+.mark {
   font-size: 13px;
+}
+
+/* The note that somebody applied to a job */
+.mark {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.mark a {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.mark button {
+  height: 28px;
+  margin-block: -4px; /* the strip stays as high as its text */
+  padding: 0 10px;
+  border-color: var(--rule);
+  font-size: 13px;
+}
+
+.mark button:hover {
+  border-color: var(--ink);
 }
 
 summary {
@@ -426,12 +464,119 @@ summary {
 }
 
 /* The company's name is in the line above these. */
-details li span:nth-child(2) {
+details .company {
   display: none;
 }
 
-details li span:last-child {
-  grid-column: 2 / -1;
+details .place {
+  grid-column: 2 / 4;
+}
+
+/* Applications. Each one is a strip too, and its holder has the color of its status. */
+
+form.apply {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 170px auto;
+  align-items: end;
+  gap: 8px 12px;
+  max-width: none;
+  margin-bottom: 28px;
+}
+
+.apply .done {
+  display: contents;
+}
+
+.apply .note {
+  grid-column: 1 / -1;
+}
+
+.apply .note:empty {
+  display: none;
+}
+
+.applications {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.applications li {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) 120px minmax(0, 5fr) auto;
+  align-items: start;
+  gap: 8px 20px;
+  padding: 10px 12px;
+  border-left: 8px solid var(--match);
+  background: var(--strip);
+}
+
+.applications .interview {
+  border-color: var(--focus);
+}
+
+.applications .offer {
+  border-color: var(--good);
+}
+
+.applications .rejected {
+  border-color: var(--rule);
+}
+
+.job span,
+.job small {
+  font-size: 13px;
+}
+
+.job a {
+  display: block;
+}
+
+.job small:not(:empty) {
+  margin-left: 12px;
+}
+
+.applications select,
+.applications textarea {
+  height: 36px;
+  padding-block: 6px;
+  border-color: var(--rule);
+}
+
+.applications textarea {
+  height: auto;
+  min-height: 36px;
+}
+
+@supports (field-sizing: content) {
+  .applications textarea {
+    field-sizing: content; /* it grows with the text */
+    resize: none;
+  }
+}
+
+.buttons {
+  display: flex;
+  gap: 16px;
+  line-height: 36px;
+}
+
+.buttons button {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+form.edit {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 170px auto;
+  align-items: end;
+  gap: 8px 12px;
+  max-width: none;
+}
+
+.edit .done {
+  gap: 8px;
 }
 
 /* Job titles and settings. Each section has its name on the left. The titles are strips too, only smaller. */
@@ -620,8 +765,47 @@ tr.problem {
     gap: 0;
   }
 
-  details li span:last-child {
+  details .place {
     grid-column: 1;
+  }
+
+  nav {
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+
+  .mark {
+    justify-content: flex-start;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .mark button {
+    height: 36px;
+    margin: 0;
+  }
+
+  form.apply,
+  form.edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apply .done {
+    display: flex;
+  }
+
+  .applications li {
+    grid-template-columns: 140px auto;
+  }
+
+  .job,
+  .applications textarea {
+    grid-column: 1 / -1;
+  }
+
+  .buttons {
+    grid-area: 2 / 2;
+    justify-content: flex-end;
   }
 
   table,

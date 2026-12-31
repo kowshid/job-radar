@@ -56,6 +56,12 @@ export function day(text, options = {}) {
   });
 }
 
+/** The day where this person is, such as "2026-12-31". */
+export function today() {
+  const now = new Date();
+  return new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 /** Get something from the server, or change something there. The message of an error is written for people. */
 export async function ask(path, method = "GET", body = undefined) {
   const headers = { "X-Job-Radar": "1" };
@@ -63,7 +69,8 @@ export async function ask(path, method = "GET", body = undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(body);
   }
-  const response = await fetch(path, { method, headers, body }).catch(() => null);
+  const keepalive = method === "PATCH"; // what somebody just typed still arrives when they close the page
+  const response = await fetch(path, { method, headers, body, keepalive }).catch(() => null);
   if (!response) throw new Error("The server can't be reached. Try again in a minute.");
   if (response.status === 401) location.assign("/login");
   const answer = await response.json().catch(() => ({}));

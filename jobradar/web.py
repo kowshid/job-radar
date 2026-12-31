@@ -27,7 +27,12 @@ LONGEST_WAIT = 60  # seconds
 AT_ONCE = 4
 GAP, LONGEST_GAP = 0.25, 8.0  # between two requests
 REST = 10.0  # after the site said it
-MOST_REFUSED = 12  # times that one request is tried again
+# When it says so again and again, or wants a longer rest than this, it is left alone until the next run.
+MOST_REFUSED = 5
+LONGEST_REST = 300
+# Workday refuses everything for a long time after too many requests. So it gets one at a time from the start.
+STRICT = {"myworkdayjobs.com", "myworkdaysite.com"}
+STRICT_GAP = 3.0
 HEADERS = {
     "User-Agent": "job-radar/1.0 (personal job alert, reads each site once a day)",
     "Accept-Language": "en-US,en;q=0.8",
@@ -37,42 +42,43 @@ HEADERS = {
 class Pace:
     """How fast the requests to one site can follow each other. All of them share it."""
 
-    def __init__(self, site: str, pause: float, patience: float):
-        self.gate = asyncio.Semaphore(AT_ONCE)
-        self._site, self._pause, self._patience = site, pause, patience
-        self._gap = GAP * pause
+    def __init__(self, site: str, pause: float, strict: bool = False):
+        self.gate = asyncio.Semaphore(1 if strict else AT_ONCE)
+        self._site, self._pause = site, pause
+        self._gap = (STRICT_GAP if strict else GAP) * pause
         self._free = 0.0  # when the next request can start
         self._slower = 0.0  # when it last got slower
-        self._refused = 0  # times in a row
-        self._trouble: float | None = None  # since when it has only refused
+        self._refused = 0  # how many more times it refused than it answered
+        self._given_up = False
 
     async def turn(self) -> float:
         """Wait until the site can take the next request. Returns the time."""
-        while (rest := self._free - time.monotonic()) > 0:
-            self._check()
+        while True:
+            if self._given_up:
+                raise bad_answer(429)
+            rest = self._free - time.monotonic()
+            if rest <= 0:
+                break
             await asyncio.sleep(rest)
         now = time.monotonic()
         self._free = now + self._gap
         return now
 
     def answered(self) -> None:
-        self._refused, self._trouble = 0, None
+        self._refused = max(self._refused - 1, 0)
 
     def refused(self, sent: float, asked: float | None) -> None:
         """The site wants fewer requests. The ones that were already on their way then don't count again."""
-        if sent >= self._slower:
-            now = time.monotonic()
-            wait = asked or min(REST * 2**self._refused, LONGEST_WAIT) * self._pause
-            self._refused += 1
-            self._gap = min(self._gap * 2, LONGEST_GAP * self._pause)
-            self._slower, self._free = now, now + wait
-            self._trouble = self._trouble or now
-            print(f"{self._site} asks for fewer requests. Waiting {wait:.0f} seconds.", file=sys.stderr, flush=True)
-        self._check()
-
-    def _check(self) -> None:
-        if self._trouble and self._free - self._trouble > self._patience:
-            raise bad_answer(429)
+        if sent < self._slower or self._given_up:
+            return
+        now = time.monotonic()
+        rest = asked or min(REST * 2**self._refused, LONGEST_WAIT) * self._pause
+        self._refused += 1
+        self._gap = min(self._gap * 2, LONGEST_GAP * self._pause)
+        self._slower, self._free = now, now + rest
+        self._given_up = self._refused == MOST_REFUSED or rest > LONGEST_REST
+        then = "It is left alone until the next run." if self._given_up else f"Waiting {rest:.0f} seconds."
+        print(f"{self._site} asks for fewer requests. {then}", file=sys.stderr, flush=True)
 
 
 class Web:
@@ -82,7 +88,6 @@ class Web:
         self,
         total: int = 30,
         pause: float = 1.0,
-        patience: float = 240,
         transport: httpx.AsyncBaseTransport | None = None,
         only_us: bool = False,
     ):
@@ -99,7 +104,6 @@ class Web:
         self._total = asyncio.Semaphore(total)
         self._paces: dict[str, Pace] = {}
         self._pause = pause
-        self._patience = patience  # seconds until it gives up on a site that only refuses
         self.requests: Counter[str] = Counter()  # how many went to each site
         self.chrome = Chrome()  # starts when it is first needed
 
@@ -142,7 +146,7 @@ class Web:
         site = urlsplit(url).netloc.lower()
         pace = self._pace(site)
         problem = SourceError("the site did not answer")
-        attempt = refused = 0
+        attempt = 0
         while True:
             wait = None
             try:
@@ -165,9 +169,6 @@ class Web:
                 problem, wait = bad_answer(response.status_code), _asked_wait(response)
                 if response.status_code == 429:
                     pace.refused(sent, wait)
-                    refused += 1
-                    if refused == MOST_REFUSED:
-                        raise problem
                     continue
                 pace.answered()
                 if response.status_code < 400:
@@ -187,7 +188,7 @@ class Web:
         shares its pace with every other name in front of wd5.myworkdayjobs.com."""
         shared = site.split(".", 1)[1] if site.count(".") > 1 else site
         if shared not in self._paces:
-            self._paces[shared] = Pace(shared, self._pause, self._patience)
+            self._paces[shared] = Pace(shared, self._pause, ".".join(site.split(".")[-2:]) in STRICT)
         return self._paces[shared]
 
 

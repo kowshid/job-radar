@@ -1,4 +1,4 @@
-"""The website: the new jobs, the lists of companies and the settings, for people who are logged in.
+"""The website: the new jobs, the applications, the lists of companies and the settings, for people who are logged in.
 
 Everything it shows and changes is in the data folder. The pages are in the page folder, and they
 get what they show from the addresses below that start with /api/.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import secrets
 import signal
@@ -23,7 +24,7 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, sen
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import config, files, lists, mailer, match, people
+from . import applications, config, files, lists, mailer, match, people
 from .links import Link, key, parse
 from .render import cut_at
 from .store import Status, Store
@@ -99,6 +100,7 @@ def create(data: str | Path = "", secure: bool = True, rest_after: float = 0) ->
     def refuse(error: HTTPException):
         return jsonify(error=error.description), error.code
 
+    @app.errorhandler(applications.ApplicationError)
     @app.errorhandler(lists.ListError)
     @app.errorhandler(config.ConfigError)
     @app.errorhandler(mailer.MailError)
@@ -172,7 +174,8 @@ def create(data: str | Path = "", secure: bool = True, rest_after: float = 0) ->
     def night(name: str, day: str):
         if day not in store.nights(existing(name)):
             abort(404, "There is nothing for this night.")
-        return jsonify(_night(store.load_report(name, day), config.load(store.config_file)))
+        applied = {applications.job_key(one.link) for one in applications.load(mine())}
+        return jsonify(_night(store.load_report(name, day), config.load(store.config_file), applied))
 
     @app.post("/api/lists/<name>/companies")
     def add_companies(name: str):
@@ -190,6 +193,40 @@ def create(data: str | Path = "", secure: bool = True, rest_after: float = 0) ->
         with files.alone(store.lists_folder):
             lists.remove(store.lists_folder, existing(name), request.get_json().get("url", ""))
         return jsonify()
+
+    # Applications. Everybody only gets their own.
+
+    def mine() -> Path:
+        return applications.path_for(store.applications_folder, session["email"])
+
+    @app.get("/api/applications")
+    def all_applications():
+        return jsonify(statuses=applications.STATUSES, applications=applications.load(mine()))
+
+    @app.post("/api/applications")
+    def add_application():
+        data = request.get_json()
+        parts = {name: data.get(name, "") for name in ("link", "day", "company", "position")}
+        return jsonify(applications.add(mine(), **parts))
+
+    @app.patch("/api/applications")
+    def change_application():
+        data = request.get_json()
+        parts = {name: data[name] for name in ("day", "company", "position", "status", "notes") if name in data}
+        return jsonify(applications.change(mine(), data.get("link", ""), **parts))
+
+    @app.delete("/api/applications")
+    def remove_application():
+        applications.remove(mine(), request.get_json().get("link", ""))
+        return jsonify()
+
+    @app.post("/api/applications/look")
+    def look_up_application():
+        """For somebody who only typed the link: read the company and the position from the page of the job."""
+        there = applications.get(mine(), request.get_json().get("link", ""))
+        found = _look_up(store, there.link)
+        problem = found.pop("problem")
+        return jsonify(application=applications.fill_in(mine(), there.link, found), problem=problem)
 
     # Job titles
 
@@ -284,12 +321,23 @@ class Looking:
                 self._wanted = False
                 if not self.now:
                     return
-            subprocess.run(
-                [sys.executable, "-m", "jobradar", "look"],
-                cwd=ROOT,
-                env={**os.environ, "JOBRADAR_DATA": str(self._store.folder.resolve())},
-                stdout=subprocess.DEVNULL,
-            )
+            _run(self._store, "look", stdout=subprocess.DEVNULL)
+
+
+def _look_up(store: Store, link: str) -> dict[str, str]:
+    """The company and the position of one job, and what went wrong. See job_page.py."""
+    try:
+        return json.loads(_run(store, "job", link, stdout=subprocess.PIPE, timeout=30).stdout)
+    except subprocess.TimeoutExpired:
+        return {"problem": "the site took too long to answer"}
+    except ValueError:
+        return {"problem": "the page could not be read"}
+
+
+def _run(store: Store, *words: str, **options) -> subprocess.CompletedProcess:
+    """Run a command of Job Radar, such as "look"."""
+    env = {**os.environ, "JOBRADAR_DATA": str(store.folder.resolve())}
+    return subprocess.run([sys.executable, "-m", "jobradar", *words], cwd=ROOT, env=env, **options)
 
 
 class Rest:
@@ -338,7 +386,7 @@ def _titles(settings: config.Config) -> dict:
     return {"sections": [*named, {"name": "", "titles": settings.never}]}
 
 
-def _night(report: dict, settings: config.Config) -> dict:
+def _night(report: dict, settings: config.Config, applied: set[str]) -> dict:
     """The jobs go into sections with the settings of now, so a new title also sorts the jobs of the last nights."""
     parts = ("company", "title", "place", "url")
     return {
@@ -349,7 +397,11 @@ def _night(report: dict, settings: config.Config) -> dict:
         "cut": [f"{item['company']} ({cut_at(item)})" for item in report["cut"]],
         "sections": list(settings.sections),
         "jobs": [
-            {**{part: job[part] for part in parts}, "section": match.section_of(job["title"], settings)}
+            {
+                **{part: job[part] for part in parts},
+                "section": match.section_of(job["title"], settings),
+                "applied": applications.job_key(job["url"]) in applied,
+            }
             for job in report["jobs"]
         ],
     }

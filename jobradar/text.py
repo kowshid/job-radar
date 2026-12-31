@@ -71,6 +71,18 @@ def written_day(text: object) -> date | None:
         return None
 
 
+_FORMULA = ("=", "+", "-", "@")
+
+
+def to_cell(text: str) -> str:
+    """Spreadsheet apps run cells that start like a formula, so put a quote in front."""
+    return f"'{text}" if text.startswith(_FORMULA) else text
+
+
+def from_cell(cell: str) -> str:
+    return cell[1:] if cell[:1] == "'" and cell[1:].startswith(_FORMULA) else cell
+
+
 def with_mode(place: str, mode: str) -> str:
     """Add "remote" or "hybrid" to a place, unless the place already says it."""
     mode = clean(mode).lower().replace("_", "-")

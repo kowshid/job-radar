@@ -1,7 +1,7 @@
 """A pretend internet, so the tests need no network.
 
 The fake sites copy the real ones, with their odd habits: Workday gives the total only on
-the first page, never shows more than 2,000 jobs, and answers a too-large page with nothing.
+the first page, shows the newest jobs first, and answers a too-large page with nothing.
 """
 
 import asyncio
@@ -22,18 +22,9 @@ class Workday:
         self.jobs = []  # newest last
         self.broken = False
 
-    def post(
-        self,
-        number,
-        title="Nurse",
-        place="Grand Rapids, MI",
-        kind="Regular",
-        words="Posted 30+ Days Ago",
-        day="2026-11-01",
-        listed="",
-    ):
+    def post(self, number, title="Nurse", place="Grand Rapids, MI", words="Posted Today", day="2026-11-01", listed=""):
         """`listed` is what the list says instead of the place, such as "2 Locations"."""
-        job = {"id": f"R{number}", "title": title, "place": place, "kind": kind, "words": words, "day": day}
+        job = {"id": f"R{number}", "title": title, "place": place, "words": words, "day": day}
         self.jobs.append(job | {"listed": listed or place})
 
     def __call__(self, request):
@@ -42,13 +33,12 @@ class Workday:
         if request.method == "GET":
             return self._page(request)
         body = json.loads(request.content)
-        found = [job for job in self.jobs if self._fits(job, body)]
-        shown = found[:2000][body["offset"] : body["offset"] + body["limit"]] if body["limit"] <= 20 else []
-        kinds = Counter(job["kind"] for job in found)
+        found = [job for job in reversed(self.jobs) if body["searchText"].lower() in job["title"].lower()]
+        shown = found[body["offset"] : body["offset"] + body["limit"]] if body["limit"] <= 20 else []
         return httpx.Response(
             200,
             json={
-                "total": min(len(found), 2000) if body["offset"] == 0 else 0,
+                "total": len(found) if body["offset"] == 0 else 0,
                 "jobPostings": [
                     {
                         "title": job["title"],
@@ -59,29 +49,8 @@ class Workday:
                     }
                     for job in shown
                 ],
-                "facets": [
-                    {
-                        "facetParameter": "locationMainGroup",
-                        "values": [
-                            {
-                                "facetParameter": "locations",
-                                "descriptor": "Locations",
-                                "values": [{"id": "p1", "count": 3}, {"id": "p2", "count": 4}],
-                            }
-                        ],
-                    },
-                    {
-                        "facetParameter": "workerSubType",
-                        "descriptor": "Job Type",
-                        "values": [{"descriptor": kind, "id": kind, "count": count} for kind, count in kinds.items()],
-                    },
-                ],
             },
         )
-
-    def _fits(self, job, body):
-        kinds = body["appliedFacets"].get("workerSubType")
-        return (not kinds or job["kind"] in kinds) and body["searchText"].lower() in job["title"].lower()
 
     def _page(self, request):
         for job in self.jobs:

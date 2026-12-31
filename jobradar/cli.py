@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
+import logging
 import os
 import sys
+from dataclasses import asdict
 from getpass import getpass
 from pathlib import Path
 
-from . import clock, config, files, links, lists, mailer, people, record, render
+from . import applications, clock, config, files, links, lists, mailer, people, record, render
 from .collect import collect, look
+from .job_page import Found, look_up
 from .mailer import Mailbox, MailError
 from .match import section_of
 from .models import SourceError
@@ -23,7 +27,6 @@ from .text import count
 from .web import Web
 
 SEEN = Path("check.zip")
-PATIENCE = 25 * 60  # seconds that the nightly run waits for a site that only asks for fewer requests
 ERRORS = (config.ConfigError, lists.ListError, MailError, NoReport, people.PeopleError, SourceError)
 
 
@@ -50,6 +53,7 @@ def main(arguments: list[str] | None = None) -> int:
     command("list", show, "Show the companies on every list and how they are doing.")
 
     command("look", run_look, "Read the links that were never read before.")
+    command("job", show_job, "Show the company and the position behind the link of one job.").add_argument("link")
     command("collect", run_collect, "Read every link and write today's reports.").add_argument(
         "--force", action="store_true", help="read again even if today's reports exist"
     )
@@ -74,6 +78,10 @@ def main(arguments: list[str] | None = None) -> int:
     except ERRORS as error:
         print(error, file=sys.stderr)
         return 1
+    except KeyboardInterrupt:  # Ctrl-C
+        logging.disable()  # it stops Chrome too, and whatever still waits for it would complain
+        print("\nStopped.", file=sys.stderr)
+        return 130
 
 
 # Links and lists
@@ -195,6 +203,17 @@ def _note(state: Status | None) -> str:
 # The nightly run
 
 
+def show_job(options: argparse.Namespace) -> int:
+    """The website runs this too. It stays small because it doesn't read pages itself."""
+
+    async def run() -> Found:
+        async with Web() as web:
+            return await look_up(options.link, options.store, web)
+
+    print(json.dumps(asdict(asyncio.run(run())), ensure_ascii=False))
+    return 0
+
+
 def _only_run(store: Store):
     return files.alone(store.folder, "reading", "Career pages are being read right now. Waiting until that is done.")
 
@@ -231,7 +250,7 @@ def run_collect(options: argparse.Namespace) -> int:
             print(f"Reading {count(number, 'link')}. A hundred links take 10 minutes or more.", flush=True)
 
             async def run() -> dict[str, dict]:
-                async with Web(only_us=settings.only_us, patience=PATIENCE) as web:
+                async with Web(only_us=settings.only_us) as web:
                     reports = await collect(all_links, settings, store, day, web)
                     print(f"Read {count(number, 'link')} with {count(web.requests.total(), 'request')}.")
                     return reports
@@ -289,6 +308,8 @@ def user(options: argparse.Namespace) -> int:
     if options.remove:
         people.remove(path, options.email)
         print(f"{options.email} can't log in any more.")
+        if (kept := applications.path_for(options.store.applications_folder, options.email.strip().lower())).exists():
+            print(f"The applications are still in {kept}. Delete this file if nobody needs it.")
         return 0
     password = getpass("Password (you don't see it while you type): ")
     if password != getpass("The same password again: "):

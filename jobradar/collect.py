@@ -19,7 +19,7 @@ from .models import Job, Newest, SourceError
 from .places import in_the_us, is_abroad
 from .reading import read_link
 from .sources import SOURCES, can
-from .store import Status, Store, compare
+from .store import Saved, Status, Store, compare, is_old
 from .web import Web
 
 LINKS_AT_ONCE = 100
@@ -40,6 +40,8 @@ class Night:
 
     state: Status
     new: list[Job] = field(default_factory=list)
+    memory: dict[str, Saved] | None = None  # every job that is known now
+    read_before: date | None = None  # the last time, and only for ordinary web pages
     started: bool = False
     cut: dict | None = None
 
@@ -47,7 +49,10 @@ class Night:
 async def collect(
     all_links: dict[str, list[Link]], config: Config, store: Store, day: date, web: Web, minutes: float = 45
 ) -> dict[str, dict]:
-    """Read all links and save everything. Returns the reports for the emails, by the name of the list."""
+    """Read all links and save everything. Returns the reports for the emails, by the name of the list.
+
+    What was seen is saved last. So when a run is stopped halfway, the next one still finds the same new jobs.
+    """
     known, nights = store.load_status(), {}
     async for reading in _read_all(all_links, known, web, minutes):
         link = reading.link
@@ -56,13 +61,16 @@ async def collect(
         store.remember([link])
 
     await _look_up(nights, all_links, config, web)
-    store.forget_others(all_links, day)
-    store.save_status({link_id: night.state for link_id, night in nights.items()})
-
     reports = {name: _report(name, links, nights, config, day) for name, links in all_links.items() if links}
     for name, report in reports.items():
         _keep_unsent(store.load_report(name, day), report)
         store.save_report(name, report)
+
+    for link_id, night in nights.items():
+        if night.memory is not None:
+            store.save_jobs(link_id, night.memory)
+    store.save_status({link_id: night.state for link_id, night in nights.items()})
+    store.forget_others(all_links, day)
     return reports
 
 
@@ -111,27 +119,28 @@ async def _read_all(
     def last_ok(link: Link) -> date:
         return (known[link.id].last_ok if link.id in known else None) or date.min
 
+    def told(reading: Reading) -> Reading:
+        for link in same[key(reading.link.url)]:  # on other lists too, maybe with another name
+            link.system, link.board = reading.link.system, reading.link.board
+            link.company = link.company or reading.link.company
+        return reading
+
     # Links that were not read last time go first, in case time runs out again.
     first = sorted((links[0] for links in same.values()), key=last_ok)
     waiting = {asyncio.create_task(read(link)): link for link in first}
     until = time.monotonic() + minutes * 60
-    while waiting:
-        left = until - time.monotonic()
-        done, _ = await asyncio.wait(waiting, timeout=max(left, 0), return_when=asyncio.FIRST_COMPLETED)
-        readings = [task.result() for task in done]
-        if not done:
-            readings = [Reading(link, problem="there was no time left to read it") for link in waiting.values()]
-            for task in waiting:
-                task.cancel()
-            await asyncio.gather(*waiting, return_exceptions=True)
-            done = set(waiting)
-        for task in done:
-            del waiting[task]
-        for reading in readings:
-            for link in same[key(reading.link.url)]:  # on other lists too, maybe with another name
-                link.system, link.board = reading.link.system, reading.link.board
-                link.company = link.company or reading.link.company
-            yield reading
+    try:
+        while waiting and (left := until - time.monotonic()) > 0:
+            done, _ = await asyncio.wait(waiting, timeout=left, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                del waiting[task]
+                yield told(task.result())
+    finally:  # when time runs out, and also after Ctrl-C
+        for task in waiting:
+            task.cancel()
+        await asyncio.gather(*waiting, return_exceptions=True)
+    for link in waiting.values():
+        yield told(Reading(link, problem="there was no time left to read it"))
 
 
 def _wanted(jobs: list[Job], config: Config) -> list[Job]:
@@ -154,9 +163,9 @@ def _compare(reading: Reading, state: Status, config: Config, store: Store, day:
 
     jobs = _wanted(reading.jobs, config)
     web_page = link.system in ("page", "chrome")
-    fresh, memory = compare(store.load_jobs(link.id), jobs, day, state.last_ok, web_page)
-    store.save_jobs(link.id, memory)
+    fresh, night.memory = compare(store.load_jobs(link.id), jobs, day, state.last_ok, web_page)
     night.new = _best(fresh, config)
+    night.read_before = state.last_ok if web_page else None
     # If every job on a partly read list is new, there can be more below it.
     maybe_more = isinstance(jobs, Newest) and len(fresh) == len(jobs) > 0
     if len(fresh) > config.most_per_site or maybe_more:
@@ -206,8 +215,9 @@ async def _look_up(nights: dict[str, Night], all_links: dict[str, list[Link]], c
         for task in unfinished:
             task.cancel()
         await asyncio.gather(*unfinished, return_exceptions=True)
-    if config.only_us:  # now that their places are known
-        for night in nights.values():
+    for night in nights.values():  # now that their days and places are known
+        night.new = [job for job in night.new if not is_old(job, night.read_before)]
+        if config.only_us:
             night.new = [job for job in night.new if not (section_of(job.title, config) and is_abroad(job.place))]
 
 

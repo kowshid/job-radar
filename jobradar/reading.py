@@ -60,7 +60,7 @@ async def read_link(link: Link, web: Web) -> list[Job]:
 
 async def detect(url: str, web: Web) -> Found:
     """Find out which hiring system a career page uses. Without one, see if it can be read as a web page."""
-    if known := _most_mentioned(url):
+    if known := most_mentioned(url):
         return Found(*known)
     no_connection = None
     try:
@@ -119,16 +119,17 @@ def _filters(url: str, web: Web) -> list[str]:
 
 def _boards(address: str, page: str) -> Iterator[tuple[str, str]]:
     """The boards that a page can belong to, the most likely one first."""
-    if at_address := _most_mentioned(address):
+    if at_address := most_mentioned(address):
         yield at_address
     for system in SOURCES:
         if can(system, "find_in_page") and (board := SOURCES[system].find_in_page(address, page)):
             yield system, board
-    if in_page := _most_mentioned(unescape(page).replace("\\/", "/")):
+    if in_page := most_mentioned(unescape(page).replace("\\/", "/")):
         yield in_page
 
 
-def _most_mentioned(text: str) -> tuple[str, str] | None:
+def most_mentioned(text: str) -> tuple[str, str] | None:
+    """The hiring system and the board that the links in a text lead to."""
     seen = Counter((system, board) for system in SOURCES if can(system, "find") for board in SOURCES[system].find(text))
     return seen.most_common(1)[0][0] if seen else None
 

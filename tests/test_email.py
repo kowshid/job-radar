@@ -211,7 +211,7 @@ def sent(gmail):
 def test_one_email_for_each_list_and_each_person(store, gmail):
     store.save_report("michigan", report(jobs=[job()]))
     store.save_report("dc", report(list="DC"))
-    assert send(store, 2026, 12, 30, 6, 0, 1) == [
+    assert send(store, 2026, 12, 30, 7, 0, 1) == [
         "Sent DC for 2026-12-29 to 2 subscribers.",
         "Sent Michigan for 2026-12-29 to 2 subscribers.",
     ]
@@ -230,7 +230,7 @@ def test_one_email_for_each_list_and_each_person(store, gmail):
         "text/html",
         "text/csv",
     ]
-    assert send(store, 2026, 12, 30, 6, 12) == ["The emails for 2026-12-29 were already sent."]
+    assert send(store, 2026, 12, 30, 7, 12) == ["The emails for 2026-12-29 were already sent."]
     assert len(gmail.sent) == 4
 
 
@@ -238,50 +238,50 @@ def test_trying_again_skips_people_who_got_it(store, gmail):
     store.save_report("michigan", report())
     gmail.refuses.add("me@example.com")
     with pytest.raises(MailError, match="Michigan to me@example.com: Gmail did not send it: .*No such user"):
-        send(store, 2026, 12, 30, 6, 1)
+        send(store, 2026, 12, 30, 7, 1)
     gmail.refuses.clear()
-    send(store, 2026, 12, 30, 6, 2)
+    send(store, 2026, 12, 30, 7, 2)
     assert [message["To"] for message in gmail.sent] == ["friend@example.org", "me@example.com"]
 
 
 def test_missed_night_is_sent_the_next_night(store, gmail):
     for day in ("2026-12-25", "2026-12-28", "2026-12-29"):
         store.save_report("michigan", report(day))
-    send(store, 2026, 12, 30, 6, 0)
+    send(store, 2026, 12, 30, 7, 0)
     assert [message["Subject"][-11:] for message in gmail.sent[::2]] == ["28 Dec 2026", "29 Dec 2026"]
 
 
 def test_new_subscriber_does_not_get_old_emails(store, gmail):
     store.save_report("michigan", report())
-    send(store, 2026, 12, 30, 6, 1, subscribers=["me@example.com"])
-    send(store, 2026, 12, 30, 7, 0)
+    send(store, 2026, 12, 30, 7, 1, subscribers=["me@example.com"])
+    send(store, 2026, 12, 30, 8, 0)
     assert len(gmail.sent) == 1
 
 
 def test_not_sent_before_its_time(store, gmail):
     store.save_report("michigan", report())
-    assert send(store, 2026, 12, 30, 5, 59) == ["The email for 2026-12-29 is not due before 06:00 UTC."]
+    assert send(store, 2026, 12, 30, 6, 59) == ["The email for 2026-12-29 is not due before 07:00 UTC."]
     assert gmail.sent == []
 
 
 def test_missing_report_is_an_error(store, gmail):
     store.save_report("michigan", report("2026-12-28"))
     with pytest.raises(NoReport, match="no report for 2026-12-29"):
-        send(store, 2026, 12, 30, 6, 12)
+        send(store, 2026, 12, 30, 7, 12)
 
 
 def test_wrong_password_is_explained(store, gmail):
     store.save_report("michigan", report())
     gmail.wrong_password = True
     with pytest.raises(MailError, match="Make a new app password"):
-        send(store, 2026, 12, 30, 6, 1)
+        send(store, 2026, 12, 30, 7, 1)
 
 
 def test_the_email_uses_the_settings(store, gmail):
     with changing(store.config_file) as settings:
         settings.sections = {"Health": ["nurse"]}
     store.save_report("michigan", report(jobs=[job(), job(title="Nurse")]))
-    send(store, 2026, 12, 30, 6, 1)
+    send(store, 2026, 12, 30, 7, 1)
     assert gmail.sent[0]["Subject"] == "Michigan: 1 matching job and 1 other - 29 Dec 2026"
     assert "HEALTH: 1" in gmail.sent[0].get_body(("plain",)).get_content()
 

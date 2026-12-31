@@ -10,14 +10,13 @@ import time
 from datetime import date, timedelta
 
 import pytest
+from conftest import FROM_THE_PAGE, ME, PASSWORD, log_in
 
-from jobradar import cli, config, files, people, website
+from jobradar import applications, cli, config, files, people, website
 from jobradar.links import Link
-from jobradar.store import Status, Store
+from jobradar.store import Status
 
 DAY = date(2026, 12, 30)
-ME, PASSWORD = "me@example.com", "correct horse battery"
-FROM_THE_PAGE = {"X-Job-Radar": "1"}
 SRE = {"company": "Acme", "title": "SRE", "place": "Troy, MI", "url": "https://acme.com/1"}
 NURSE = {"company": "Hospital", "title": "Nurse", "place": "Flint, MI", "url": "https://hospital.com/1"}
 REPORT = {
@@ -31,35 +30,10 @@ REPORT = {
 }
 
 
-@pytest.fixture
-def store(tmp_path, monkeypatch):
-    store = Store(tmp_path)
-    people.add(store.private / "users.txt", ME, PASSWORD)
-    files.write(store.lists_folder / "michigan.txt", "Acme https://acme.com\nhttps://globex.com/jobs\n")
-    files.write(store.lists_folder / "dc.csv", "Agency,https://agency.gov/jobs\n")
-    monkeypatch.setattr(website.subprocess, "run", lambda *arguments, **options: None)
-    return store
-
-
-@pytest.fixture
-def visitor(store):
-    return website.create(store.folder, secure=False).test_client()
-
-
-@pytest.fixture
-def client(visitor):
-    log_in(visitor)
-    return visitor
-
-
-def log_in(visitor, email=ME, password=PASSWORD):
-    return visitor.post("/login", data={"email": email, "password": password})
-
-
 def test_nobody_gets_in_without_a_login(visitor):
     assert visitor.get("/").headers["Location"] == "/login"
     paths = ("/api/lists", "/api/lists/michigan", "/api/lists/michigan/file", "/api/titles", "/api/subscribers")
-    for path in (*paths, "/api/settings"):
+    for path in (*paths, "/api/settings", "/api/applications"):
         assert visitor.get(path).status_code == 401
     assert visitor.post("/api/lists", json={"name": "ohio"}, headers=FROM_THE_PAGE).status_code == 401
     assert log_in(visitor, password="wrong password").status_code == 401
@@ -195,7 +169,10 @@ def test_the_jobs_of_one_night(client, store):
         "most_per_site": 100,
         "cut": ["Big (135)"],
         "sections": ["Software", "DevOps (cloud)", "IT", "Data", "Cyber security"],
-        "jobs": [{**SRE, "section": "DevOps (cloud)"}, {**NURSE, "section": ""}],
+        "jobs": [
+            {**SRE, "section": "DevOps (cloud)", "applied": False},
+            {**NURSE, "section": "", "applied": False},
+        ],
     }
     assert client.get("/api/lists/michigan/nights/2026-12-29").status_code == 404
 
@@ -260,7 +237,7 @@ def test_the_website_ends_itself_without_visitors(monkeypatch):
 def test_the_website_stays_small():
     """It only needs the names of the readers for career pages. Loading them would take twice the memory."""
     loaded = "import sys, jobradar.website; print([name for name in sys.modules if name in sys.argv])"
-    big = ["httpx", "playwright", "selectolax", "openpyxl", "jobradar.pages", "jobradar.web"]
+    big = ["httpx", "playwright", "selectolax", "openpyxl", "jobradar.pages", "jobradar.web", "jobradar.job_page"]
     run = subprocess.run([sys.executable, "-c", loaded, *big], cwd=website.ROOT, capture_output=True, text=True)
     assert run.stdout == "[]\n", run.stderr
 
@@ -275,10 +252,12 @@ def test_the_user_command(tmp_path, monkeypatch, capsys):
     path = tmp_path / "private/users.txt"
     assert people.is_right(path, ME, PASSWORD)
     assert PASSWORD not in path.read_text() and path.stat().st_mode & 0o777 == 0o600
+    applications.add(applications.path_for(tmp_path / "private/applications", ME), "https://acme.com/jobs/1")
     assert cli.main(["user", "--remove", "you@example.com"]) == 1
-    assert cli.main(["user", "--remove", ME]) == 0
+    assert cli.main(["user", "--remove", "Me@example.com"]) == 0
     assert not people.is_right(path, ME, PASSWORD)
     said = capsys.readouterr()
+    assert f"The applications are still in {tmp_path}/private/applications/me@example.com.csv." in said.out
     assert "me@example.com can log in now." in said.out.lower()
     assert "at least 10 characters" in said.err
 

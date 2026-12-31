@@ -18,6 +18,11 @@ _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 
 def hidden_jobs(page: str) -> list[Job]:
     """Every job in the hidden blocks of a page. They have no id yet, and `url` is "" when the block has none."""
+    return [_job(item) for item in postings(page)]
+
+
+def postings(page: str) -> list[dict]:
+    """The same, with everything that the page says about each job."""
     found = []
     for block in _DATA.findall(page):
         try:
@@ -27,7 +32,7 @@ def hidden_jobs(page: str) -> list[Job]:
         for item in _walk(data):
             kind = item.get("@type")
             if "JobPosting" in (kind if isinstance(kind, list) else [kind]):
-                found.append(_job(item))
+                found.append(item)
     return found
 
 

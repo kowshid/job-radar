@@ -1,6 +1,6 @@
 // The new jobs of the last nights, in the same sections as in the email.
 
-import { ask, choices, count, day, el, field, note, outside } from "./dom.js";
+import { ask, choices, count, day, el, field, note, outside, today } from "./dom.js";
 
 const ALL = "all";
 const OTHER = ""; // the jobs without a section
@@ -56,7 +56,9 @@ export async function jobs({ id }) {
   }
 
   await open();
-  const controls = [field("Went live on", night), field("Find", search)];
+  // On the first day, there is nothing to choose yet.
+  const chosenDay = nights.length > 1 ? night : el("output", {}, night.selectedOptions[0].text);
+  const controls = [field("New on", chosenDay), field("Find", search)];
   return el("div", {}, el("div", { className: "controls" }, controls), filters, result);
 }
 
@@ -72,7 +74,8 @@ function everything(sections, night) {
     nodes.push(note(`${more}${night.cut.join(", ")}.`));
   }
   const pages = `${night.read.toLocaleString("en-US")} of ${count(night.links, "career page")}`;
-  return [...nodes, note(`Job Radar read ${pages} that night, with ${count(night.open_jobs, "open job")}.`)];
+  const read = `Job Radar read ${pages} that night, with ${count(night.open_jobs, "open job")}.`;
+  return [...nodes, note(`${read} You can look back 30 days.`)];
 }
 
 function found(some, words) {
@@ -92,7 +95,39 @@ function folded(company, some) {
 }
 
 function strips(some) {
-  const strip = ({ title, company, place, section, url }) =>
-    el("li", { className: section ? "match" : "" }, outside(url, title), el("span", {}, company), el("span", {}, place));
+  const strip = (job) =>
+    el(
+      "li",
+      { className: job.section ? "match" : "" },
+      outside(job.url, job.title),
+      el("span", { className: "company" }, job.company),
+      el("span", { className: "place" }, job.place),
+      mark(job),
+    );
   return el("ul", { className: "jobs" }, some.map(strip));
+}
+
+/** A button that puts the job into the tracker of this person. That is only a note, and nothing goes to the company. */
+function mark(job) {
+  const node = el("div", { className: "mark" });
+  const { title: position, company, url: link } = job;
+  const applied = () => el("a", { href: "#applications" }, "Applied");
+  const button = (text, name, method, body) =>
+    el("button", { onclick: () => change(method, body), "aria-label": `${name} ${position} at ${company}` }, text);
+  const offer = () => button("Mark as applied", "Mark as applied:", "POST", { link, company, position, day: today() });
+  const undo = () => button("Undo", "Undo:", "DELETE", { link });
+
+  async function change(method, body) {
+    try {
+      await ask("/api/applications", method, body);
+    } catch (error) {
+      return alert(error.message);
+    }
+    job.applied = method === "POST";
+    node.replaceChildren(...(job.applied ? [applied(), undo()] : [offer()]));
+    node.lastChild.focus();
+  }
+
+  node.append(job.applied ? applied() : offer());
+  return node;
 }

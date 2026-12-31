@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from fake_sites import Internet
-from jobradar.models import SourceError
+from jobradar.models import Newest, SourceError
 from jobradar.sources import ashby, greenhouse, lever, smartrecruiters, workday
 from jobradar.web import Web
 
@@ -26,55 +26,66 @@ def read(source, board, internet):
     return ask(source.read, board, internet)
 
 
-def test_workday_reads_every_page():
+def fill(site, *groups):
+    """Post jobs, the oldest first: (how many, what the list says about their day)."""
+    for number, words in groups:
+        for _ in range(number):
+            site.post(len(site.jobs), words=words)
+
+
+@pytest.mark.parametrize(
+    "groups, pages, read_jobs",
+    [
+        ([(300, "Posted 30+ Days Ago")], 1, 20),
+        ([(300, "Posted 30+ Days Ago"), (15, "Posted 6 Days Ago"), (4, "Posted Today")], 1, 20),
+        ([(300, "Posted 30+ Days Ago"), (15, "Posted 6 Days Ago"), (30, "Posted Yesterday")], 3, 60),
+        ([(300, "Posted Today")], 5, 100),
+        ([(40, "Posted Today")], 2, 40),
+        ([(41, "Posted Today")], 3, 41),
+    ],
+)
+def test_workday_reads_the_newest_jobs(groups, pages, read_jobs):
     internet = Internet()
     site = internet.add_workday()
-    for number in range(45):
-        site.post(number)
-    site.post(99, "DevOps Engineer")  # on the last page
+    fill(site, *groups)
     jobs = read(workday, ACME, internet)
-    assert len(jobs) == 46
-    assert internet.requests["acme.wd5.myworkdayjobs.com"] == 3
-    last = next(job for job in jobs if job.id == "R99")
-    assert last.title == "DevOps Engineer"
-    assert last.url == "https://acme.wd5.myworkdayjobs.com/Careers/job/Grand-Rapids-MI/DevOps-Engineer_R99"
+    assert (internet.requests["acme.wd5.myworkdayjobs.com"], len(jobs)) == (pages, read_jobs)
+    assert jobs[0].url == f"https://acme.wd5.myworkdayjobs.com/Careers/job/Grand-Rapids-MI/Nurse_R{len(site.jobs) - 1}"
+    assert getattr(jobs, "total", None) == (len(site.jobs) if read_jobs < len(site.jobs) else None)
+
+
+def test_workday_without_dates():
+    internet = Internet()
+    fill(internet.add_workday(dates=False), (300, ""))
+    assert len(read(workday, ACME, internet)) == 100
 
 
 @pytest.mark.parametrize("number_of_jobs", [0, 1, 20, 21, 40])
 def test_workday_page_edges(number_of_jobs):
     internet = Internet()
-    site = internet.add_workday()
-    for number in range(number_of_jobs):
-        site.post(number)
-    assert len(read(workday, ACME, internet)) == number_of_jobs
+    fill(internet.add_workday(), (number_of_jobs, "Posted Today"))
+    jobs = read(workday, ACME, internet)
+    assert len(jobs) == number_of_jobs and not isinstance(jobs, Newest)
 
 
-def test_workday_gets_past_the_limit_of_2000():
+def test_workday_reads_every_page_of_a_search():
+    """Then the best matches come first, and not the newest jobs."""
+    internet = Internet()
+    fill(internet.add_workday(), (150, "Posted 30+ Days Ago"))
+    assert len(read(workday, ACME + "?q=nurse", internet)) == 150
+
+
+@pytest.mark.parametrize("later", [httpx.Response(503), httpx.Response(200, json={"jobPostings": []})])
+def test_workday_when_only_the_first_page_can_be_read(later):
     internet = Internet()
     site = internet.add_workday()
-    for number in range(1823):
-        site.post(number, kind="Regular")
-    for number in range(2000, 2242):
-        site.post(number, kind="Casual")
-    assert len(read(workday, ACME, internet)) == 1823 + 242
-
-
-def test_workday_notices_missing_pages():
-    internet = Internet()
-    site = internet.add_workday()
-    for number in range(100):
-        site.post(number)
-
-    def forgetful(request):
-        response = site(request)
-        data = response.json()
-        if b'"offset":0' not in request.content.replace(b" ", b""):
-            data["jobPostings"] = []
-        return httpx.Response(200, json=data)
-
-    internet.sites["acme.wd5.myworkdayjobs.com"] = forgetful
-    with pytest.raises(SourceError, match="only 20 of 100 jobs"):
-        read(workday, ACME, internet)
+    fill(site, (100, "Posted Today"))
+    first = lambda request: b'"offset":0' in request.content.replace(b" ", b"")
+    internet.sites["acme.wd5.myworkdayjobs.com"] = lambda request: site(request) if first(request) else later
+    jobs = read(workday, ACME, internet)
+    assert (len(jobs), jobs.total) == (20, 100)
+    with pytest.raises(SourceError, match="a problem of its own|only 20 of 100 jobs"):
+        read(workday, ACME + "?q=nurse", internet)
 
 
 def test_workday_keeps_ticked_filters_and_drops_tracking():
@@ -214,20 +225,18 @@ def test_a_site_that_asks_for_fewer_requests_is_left_alone_for_a_while():
 
 
 def test_workday_counts_all_of_its_customers_together():
-    """After too many requests at a time, it refuses everybody for a while, no matter which company they ask for."""
+    """After too many requests, it refuses everybody for a while, no matter which company they ask for."""
     internet, times, closed_until = Internet(), [], 0.0
     for company in ("calvin", "gfs", "gvsu", "kla", "nordic", "swbc"):
-        site = internet.add_workday(company)
-        for number in range(200):
-            site.post(number)
+        fill(internet.add_workday(company), (200, "Posted Today"))
     workdays = dict(internet.sites)
 
     def limited(host, request):
         nonlocal closed_until
         now = time.monotonic()
         times.append(now)
-        if now >= closed_until and sum(now - at < 0.1 for at in times) > 5:
-            closed_until = now + 0.5
+        if now >= closed_until and sum(now - at < 0.1 for at in times) > 2:
+            closed_until = now + 0.3
         return httpx.Response(429) if now < closed_until else workdays[host](request)
 
     internet.sites = {host: partial(limited, host) for host in workdays}
@@ -236,23 +245,67 @@ def test_workday_counts_all_of_its_customers_together():
         async with Web(transport=httpx.MockTransport(internet.answer), pause=0.01) as web:
             return await asyncio.gather(*[workday.read(f"{host}/Careers", web) for host in workdays])
 
-    assert [len(jobs) for jobs in asyncio.run(run())] == [200] * 6
-    assert len(times) < 80  # there are 60 pages
+    assert [len(jobs) for jobs in asyncio.run(run())] == [100] * 6
+    assert len(times) < 40  # there are 30 pages
 
 
-@pytest.mark.parametrize("headers, patience", [({"Retry-After": "3600"}, 240), ({}, 0.1)])
-def test_a_site_that_only_refuses_is_given_up_for_all_of_its_companies(headers, patience):
+def test_workday_is_asked_slowly_from_the_start():
+    """One request at a time for all companies at the same address. The first pages come before all second pages."""
+    internet, order = Internet(), []
+    internet.delay = 0.001
+    for company in ("gfs", "kla", "swbc"):
+        fill(internet.add_workday(company), (30, "Posted Today"))
+    workdays = dict(internet.sites)
+
+    def noted(host, request):
+        order.append((time.monotonic(), host.split(".")[0]))
+        return workdays[host](request)
+
+    internet.sites = {host: partial(noted, host) for host in workdays}
+
+    async def run():
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.02) as web:
+            await asyncio.gather(*[workday.read(f"{host}/Careers", web) for host in workdays])
+
+    asyncio.run(run())
+    times, companies = zip(*order, strict=True)
+    assert companies == ("gfs", "kla", "swbc") * 2
+    assert min(later - earlier for earlier, later in zip(times, times[1:], strict=False)) >= 0.04
+
+
+@pytest.mark.parametrize("headers, most", [({"Retry-After": "3600"}, 4), ({}, 8)])
+def test_a_site_that_only_refuses_is_given_up_for_all_of_its_companies(capsys, headers, most):
     internet = Internet()
     internet.sites["boards-api.greenhouse.io"] = lambda request: httpx.Response(429, headers=headers)
 
     async def run():
-        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.01, patience=patience) as web:
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.001) as web:
             boards = [greenhouse.read(f"company-{number}", web) for number in range(20)]
             return await asyncio.gather(*boards, return_exceptions=True)
 
     started = time.monotonic()
     assert {str(problem) for problem in asyncio.run(run())} == {"the site asked for fewer requests (429)"}
-    assert time.monotonic() - started < 2 and internet.requests["boards-api.greenhouse.io"] < 20
+    assert time.monotonic() - started < 2 and internet.requests["boards-api.greenhouse.io"] <= most
+    assert capsys.readouterr().err.endswith("asks for fewer requests. It is left alone until the next run.\n")
+
+
+def test_a_site_that_refuses_more_than_it_answers_is_given_up():
+    internet, answers = Internet(), []
+
+    def site(request):
+        answers.append(200 if len(answers) % 3 == 2 else 429)
+        return httpx.Response(answers[-1], json={"jobs": []})
+
+    internet.sites["boards-api.greenhouse.io"] = site
+
+    async def run():
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.0001) as web:
+            for _ in range(20):
+                await greenhouse.read("acme", web)
+
+    with pytest.raises(SourceError, match="fewer requests"):
+        asyncio.run(run())
+    assert answers.count(429) == 8
 
 
 @pytest.mark.parametrize(

@@ -14,8 +14,8 @@ Other websites can run on the same server, and they come first.
 | | |
 | --- | --- |
 | Port | 7152, only inside the server. You can change it at the top of `deploy/install.sh` |
-| Memory, most of the time | Nothing. The website starts when somebody opens it, takes about 50 MB, and ends after 5 minutes without visitors |
-| Memory, during the nightly run | At most 1 GB, for 10 to 45 minutes. If a career page needs more, only that page is given up |
+| Memory, most of the time | Nothing. The website starts when somebody opens it, takes about 50 MB, and ends after 5 minutes without visitors. For a second or two, it needs twice as much when it reads the page of a job for your tracker |
+| Memory, during the nightly run | At most 1.5 GB, for 10 to 45 minutes. If a career page needs more, only that page is given up |
 | CPU | Only the time that no other program wants, and never more than one core |
 | Disk | About 600 MB: 400 for Google Chrome, 200 for Python packages, and a few for your own files |
 
@@ -44,7 +44,8 @@ This also starts the nightly runs. At the end it says what is still missing.
 ```
 
 It asks for a password. The same command gives somebody a new password, and with `--remove` it takes a
-login away. The website itself has no way to sign up.
+login away. The website itself has no way to sign up. Everybody with a login can change the lists and the
+settings, but has a tracker for applications of their own.
 
 ### 3. Connect Gmail
 
@@ -137,10 +138,26 @@ nights on the website.
 All of this is in `data/config.yml`, which is there after your first change on the website. In the file, you can
 also rename the sections or add one.
 
+## Applications
+
+On the website, everybody can keep track of the jobs they applied to, with a status and notes. The others don't
+see them there.
+
+- "Mark as applied" next to a new job puts it into your tracker. This is only a note for you, and nothing goes
+  to the company.
+- For any other job, paste its link under Applications. If you leave the company and the position empty, Job Radar
+  looks for them on the page of the job. LinkedIn, Indeed and Glassdoor don't let programs read their pages, so
+  type them for jobs from there.
+- Each person has a file in `data/private/applications`, with their email address as its name. Excel and Numbers
+  can open it. To change something, use the website.
+- There is only this one copy, and Job Radar makes no other. "Update it" below says how to keep one.
+- The file stays when you take a login away. If somebody gets a new email address, give the file the new address
+  as its name, and the applications are there again.
+
 ## The rules for an email
 
-- The career pages are read at 05:00 UTC and the emails go out at 06:00 UTC. Both times are at the top of
-  `jobradar/clock.py`. After you change them, run `deploy/install.sh` again.
+- The career pages are read at 06:00 UTC and the emails go out at 07:00 UTC, in summer and in winter. Both
+  times are at the top of `jobradar/clock.py`. After you change them, run `deploy/install.sh` again.
 - Only jobs in the US, and jobs that don't say where they are. If it is not clear whether a place is
   in the US, the job stays in.
 - At most 100 new jobs from one page in one day. If there are more, the ones in a section come first, then
@@ -172,7 +189,7 @@ deploy/install.sh
 ```
 
 Your own files are in `data`, and git never touches that folder. To keep a copy of them somewhere else,
-copy that folder. It has passwords in it, so keep the copy private.
+copy that folder. It has passwords and applications in it, so keep the copy private.
 
 ## Turn it off
 
@@ -184,7 +201,7 @@ This stops everything and takes the links away. The folder and Google Chrome sta
 
 ## When something is wrong
 
-- **No email at 06:00 UTC.** `journalctl -u job-radar-send -n 50` says why, and
+- **No email at 07:00 UTC.** `journalctl -u job-radar-send -n 50` says why, and
   `journalctl -u job-radar-collect -n 50` shows the reading before it. An email that could not be sent is
   tried again a few times, and then on the next three nights.
 - **The website is not there.** `systemctl status job-radar.socket` shows whether it waits for visitors, and
@@ -192,5 +209,7 @@ This stops everything and takes the links away. The folder and Google Chrome sta
 - **Cloudflare shows error 526.** The certificate on the server is not right. Do step 5 again.
 - **A company has the note "Could not check".** The reason is next to it. If it stays there for days, run
   `./radar check LINK` on your own computer. If that works, the site refuses the server.
+- **A site asked for fewer requests (429).** It is asked again the next night, before the others. Don't start
+  more runs by hand on that day, because the site counts every request.
 - **A page shows the wrong jobs, or none.** `./radar check LINK` lists what it finds. With `--save` it
   also puts the page in `check.zip`, the way the program sees it. That helps to find out why.

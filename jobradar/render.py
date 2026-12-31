@@ -15,7 +15,7 @@ from itertools import groupby
 
 from .config import Config
 from .match import section_of
-from .text import count, slug
+from .text import count, slug, to_cell
 
 GMAIL_CUTS_AT = 95_000  # Gmail hides the end of emails above 102 KB
 MOST_JOBS = 150  # in one section
@@ -61,13 +61,8 @@ def attachment(report: dict, config: Config) -> tuple[str, str] | None:
     writer.writerow(["section", "company", "title", "place", "posted", "link"])
     for job in report["jobs"]:
         cells = [job[part] for part in ("company", "title", "place", "posted", "url")]
-        writer.writerow([_harmless(cell) for cell in (section_of(job["title"], config), *cells)])
+        writer.writerow([to_cell(cell) for cell in (section_of(job["title"], config), *cells)])
     return f"new-jobs-{slug(report['list'])}-{report['day']}.csv", file.getvalue()
-
-
-def _harmless(cell: str) -> str:
-    """Spreadsheet apps run cells that start like a formula, so put a quote in front."""
-    return "'" + cell if cell[:1] in ("=", "+", "-", "@") else cell
 
 
 # Plain text
