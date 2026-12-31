@@ -1,7 +1,9 @@
-// The new jobs of the last nights, the same ones as in the email.
+// The new jobs of the last nights, in the same sections as in the email.
 
-import { ask, count, day, el, field, note, outside } from "./dom.js";
+import { ask, choices, count, day, el, field, note, outside } from "./dom.js";
 
+const ALL = "all";
+const OTHER = ""; // the jobs without a section
 const MOST_FOUND = 200;
 
 export async function jobs({ id }) {
@@ -19,7 +21,9 @@ export async function jobs({ id }) {
     nights.map((one) => el("option", { value: one }, day(one, { weekday: "long" }))),
   );
   const search = el("input", { type: "search", oninput: draw });
+  const filters = el("div", { className: "filters", role: "group", "aria-label": "Show" });
   const result = el("div");
+  let chosen = ALL;
 
   async function open() {
     const asked = night.value;
@@ -30,24 +34,39 @@ export async function jobs({ id }) {
   function draw() {
     const shown = opened.get(night.value);
     if (!shown) return; // it is still loading
+    if (shown instanceof Error) {
+      filters.replaceChildren();
+      result.replaceChildren(note(shown.message));
+      return;
+    }
+    const sections = new Map();
+    for (const name of [...shown.sections, OTHER]) {
+      const some = shown.jobs.filter((job) => job.section === name);
+      if (some.length) sections.set(name, some);
+    }
+    if (!sections.has(chosen)) chosen = ALL;
+    const kinds = [...sections].map(([name, some]) => [name, name || "Other", some.length]);
+    choices(filters, kinds.length > 1 ? [[ALL, "All", shown.jobs.length], ...kinds] : [], chosen, (name) => {
+      chosen = name;
+      draw();
+    });
     const words = search.value.trim().toLowerCase();
-    if (shown instanceof Error) result.replaceChildren(note(shown.message));
-    else result.replaceChildren(...(words ? found(shown.jobs, words) : everything(shown)));
+    const wanted = chosen === ALL ? sections : new Map([[chosen, sections.get(chosen)]]);
+    result.replaceChildren(...(words ? found([...wanted.values()].flat(), words) : everything(wanted, shown)));
   }
 
   await open();
   const controls = [field("Went live on", night), field("Find", search)];
-  return el("div", {}, el("div", { className: "controls" }, controls), result);
+  return el("div", {}, el("div", { className: "controls" }, controls), filters, result);
 }
 
-function everything(night) {
-  const matching = night.jobs.filter((job) => job.match);
-  const others = night.jobs.filter((job) => !job.match);
-  const nodes = [];
-  if (!night.jobs.length) nodes.push(note("No new jobs on this day."));
-  if (matching.length) nodes.push(heading("Matching jobs", matching.length), strips(matching));
-  if (others.length) nodes.push(heading("Other new jobs", others.length));
-  for (const [company, some] of Map.groupBy(others, (job) => job.company)) nodes.push(folded(company, some));
+function everything(sections, night) {
+  const nodes = night.jobs.length ? [] : [note("No new jobs on this day.")];
+  for (const [name, some] of sections) {
+    nodes.push(heading(name || "Other new jobs", some.length));
+    if (name) nodes.push(strips(some));
+    else for (const [company, jobs] of Map.groupBy(some, (job) => job.company)) nodes.push(folded(company, jobs));
+  }
   if (night.cut.length) {
     const more = `At most ${night.most_per_site} new jobs from one career page are shown. There were more at `;
     nodes.push(note(`${more}${night.cut.join(", ")}.`));
@@ -56,8 +75,8 @@ function everything(night) {
   return [...nodes, note(`Job Radar read ${pages} that night, with ${count(night.open_jobs, "open job")}.`)];
 }
 
-function found(all, words) {
-  const some = all.filter((job) => `${job.title} ${job.company} ${job.place}`.toLowerCase().includes(words));
+function found(some, words) {
+  some = some.filter((job) => `${job.title} ${job.company} ${job.place}`.toLowerCase().includes(words));
   const nodes = [heading("Found", some.length), strips(some.slice(0, MOST_FOUND))];
   if (some.length > MOST_FOUND) nodes.push(note(`These are the first ${MOST_FOUND}. Type more to find fewer.`));
   return nodes;
@@ -73,7 +92,7 @@ function folded(company, some) {
 }
 
 function strips(some) {
-  const strip = ({ title, company, place, match, url }) =>
-    el("li", { className: match ? "match" : "" }, outside(url, title), el("span", {}, company), el("span", {}, place));
+  const strip = ({ title, company, place, section, url }) =>
+    el("li", { className: section ? "match" : "" }, outside(url, title), el("span", {}, company), el("span", {}, place));
   return el("ul", { className: "jobs" }, some.map(strip));
 }

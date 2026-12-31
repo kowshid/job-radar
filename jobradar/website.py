@@ -10,10 +10,12 @@ import hashlib
 import io
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,7 +23,7 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, sen
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import config, files, lists, mailer, people
+from . import config, files, lists, mailer, match, people
 from .links import Link, key, parse
 from .render import cut_at
 from .store import Status, Store
@@ -34,12 +36,19 @@ RULES = (
 )
 
 
-def create(data: str | Path = "", secure: bool = True) -> Flask:
-    """`secure` is False only on your own computer, where the address starts with http."""
+def create(data: str | Path = "", secure: bool = True, rest_after: float = 0) -> Flask:
+    """`secure` is False only on your own computer, where the address starts with http.
+
+    After `rest_after` seconds without visitors, the website ends itself. See Rest.
+    """
     store = Store(Path(data or os.environ.get("JOBRADAR_DATA", ROOT / "data")))
     users, tries, looking = store.private / "users.txt", Tries(), Looking(store)
+    rest = Rest(rest_after, lambda: looking.now or tries.remembers())
 
-    app = Flask(__name__, template_folder=ROOT / "page", static_folder=ROOT / "page" / "static")
+    static = ROOT / "page" / "static"
+    app = Flask(
+        __name__, template_folder=ROOT / "page", static_folder=static, static_url_path=f"/static/{_version(static)}"
+    )
     app.secret_key = _session_key(store.private / "session-key.txt")
     app.config.update(
         SESSION_COOKIE_NAME="job_radar",
@@ -47,11 +56,16 @@ def create(data: str | Path = "", secure: bool = True) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         MAX_CONTENT_LENGTH=2_000_000,
+        SEND_FILE_MAX_AGE_DEFAULT=timedelta(days=365),
     )
     if secure:  # nginx is in front, and says who is asking
         app.wsgi_app = ProxyFix(app.wsgi_app)
 
     # Who may do what
+
+    @app.before_request
+    def stay_awake():
+        rest.last = time.monotonic()
 
     @app.before_request
     def only_for_people_who_are_logged_in():
@@ -68,7 +82,8 @@ def create(data: str | Path = "", secure: bool = True) -> Flask:
     @app.before_request
     def only_from_its_own_pages():
         """Other websites can't send this header, so they can't change anything in your name."""
-        if request.method != "GET" and request.endpoint != "login" and request.headers.get("X-Job-Radar") != "1":
+        only_looks = request.method in ("GET", "HEAD") or request.endpoint == "login"
+        if not only_looks and request.headers.get("X-Job-Radar") != "1":
             abort(403, "This only works on the website itself.")
 
     @app.after_request
@@ -157,7 +172,7 @@ def create(data: str | Path = "", secure: bool = True) -> Flask:
     def night(name: str, day: str):
         if day not in store.nights(existing(name)):
             abort(404, "There is nothing for this night.")
-        return jsonify(_night(store.load_report(name, day)))
+        return jsonify(_night(store.load_report(name, day), config.load(store.config_file)))
 
     @app.post("/api/lists/<name>/companies")
     def add_companies(name: str):
@@ -176,19 +191,50 @@ def create(data: str | Path = "", secure: bool = True) -> Flask:
             lists.remove(store.lists_folder, existing(name), request.get_json().get("url", ""))
         return jsonify()
 
+    # Job titles
+
+    @app.get("/api/titles")
+    def titles():
+        return jsonify(_titles(config.load(store.config_file)))
+
+    @app.post("/api/titles")
+    def add_titles():
+        data = request.get_json()
+        with config.changing(store.config_file) as settings:
+            match.add_titles(config.split(data["titles"]), data["section"], settings)
+        return jsonify(_titles(settings))
+
+    @app.delete("/api/titles")
+    def remove_title():
+        data = request.get_json()
+        with config.changing(store.config_file) as settings:
+            match.remove_title(data["title"], data["section"], settings)
+        return jsonify(_titles(settings))
+
     # Settings
 
     @app.get("/api/settings")
     def settings():
-        return jsonify(**vars(config.load(store.config_file)), subscribers=files.lines(store.subscribers_file))
+        now = config.load(store.config_file)
+        return jsonify({name: getattr(now, name) for name in config.RULES})
 
     @app.put("/api/settings")
     def save_settings():
-        data = request.get_json()
-        changed, subscribers = config.checked(data), mailer.checked(data.get("subscribers", []))
-        config.save(store.config_file, changed)
-        files.write(store.subscribers_file, "".join(f"{address}\n" for address in subscribers))
+        with config.changing(store.config_file) as settings:
+            config.set_rules(settings, request.get_json())
         return jsonify()
+
+    @app.get("/api/subscribers")
+    def subscribers():
+        return jsonify(subscribers=files.lines(store.subscribers_file))
+
+    @app.post("/api/subscribers")
+    def add_subscriber():
+        return jsonify(subscribers=mailer.subscribe(store.subscribers_file, request.get_json()["email"]))
+
+    @app.delete("/api/subscribers")
+    def remove_subscriber():
+        return jsonify(subscribers=mailer.unsubscribe(store.subscribers_file, request.get_json()["email"]))
 
     return app
 
@@ -201,9 +247,12 @@ class Tries:
     def __init__(self) -> None:
         self._failed: list[tuple[float, str | None]] = []
 
-    def too_many(self, *who: str | None) -> bool:
+    def remembers(self) -> bool:
         self._failed = [(when, one) for when, one in self._failed if when > time.monotonic() - self.SECONDS]
-        return any(sum(one == name for _, one in self._failed) >= self.MOST for name in who)
+        return bool(self._failed)
+
+    def too_many(self, *who: str | None) -> bool:
+        return self.remembers() and any(sum(one == name for _, one in self._failed) >= self.MOST for name in who)
 
     def failed(self, *who: str | None) -> None:
         self._failed += [(time.monotonic(), name) for name in who]
@@ -243,6 +292,24 @@ class Looking:
             )
 
 
+class Rest:
+    """Ends the website after some time without visitors, so that it takes no memory then.
+
+    systemd still listens, and starts it again for the next visitor. See deploy/job-radar.socket.
+    """
+
+    def __init__(self, seconds: float, busy: Callable[[], bool]):
+        self.last = time.monotonic()
+        self._seconds, self._busy = seconds, busy
+        if seconds:
+            threading.Thread(target=self._wait, daemon=True).start()
+
+    def _wait(self) -> None:
+        while (left := self.last + self._seconds - time.monotonic()) > 0 or self._busy():
+            time.sleep(max(left, 1))
+        os.kill(os.getppid(), signal.SIGTERM)  # this runs in a worker of gunicorn, and that is gunicorn itself
+
+
 def _company(link: Link, state: Status | None, quiet_days: int) -> dict:
     """The same rules as in the email, so both always agree."""
     if not state:
@@ -265,15 +332,36 @@ def _company(link: Link, state: Status | None, quiet_days: int) -> dict:
     }
 
 
-def _night(report: dict) -> dict:
+def _titles(settings: config.Config) -> dict:
+    """The titles of each section, and at the end the ones that keep a job out of all sections."""
+    named = [{"name": name, "titles": titles} for name, titles in settings.sections.items()]
+    return {"sections": [*named, {"name": "", "titles": settings.never}]}
+
+
+def _night(report: dict, settings: config.Config) -> dict:
+    """The jobs go into sections with the settings of now, so a new title also sorts the jobs of the last nights."""
+    parts = ("company", "title", "place", "url")
     return {
         "links": report["links"],
         "read": report["links"] - len(report["problems"]),
         "open_jobs": report["open_jobs"],
         "most_per_site": report["most_per_site"],
         "cut": [f"{item['company']} ({cut_at(item)})" for item in report["cut"]],
-        "jobs": [{part: job[part] for part in ("company", "title", "place", "match", "url")} for job in report["jobs"]],
+        "sections": list(settings.sections),
+        "jobs": [
+            {**{part: job[part] for part in parts}, "section": match.section_of(job["title"], settings)}
+            for job in report["jobs"]
+        ],
     }
+
+
+def _version(folder: Path) -> str:
+    """Changes with the files in this folder. It is a part of their addresses, because browsers and Cloudflare keep
+    these files, and would mix old ones with new ones after an update."""
+    whole = hashlib.sha256()
+    for path in sorted(folder.rglob("*.*")):
+        whole.update(path.read_bytes())
+    return whole.hexdigest()[:10]
 
 
 def _mark(scrambled: str) -> str:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up Job Radar on a server with Ubuntu, and brings it up to date after a `git pull`.
+# Sets up Job Radar on a server with Ubuntu, and brings it up to date after git has fetched a new version.
 # It can be run again at any time.
 #
 #   deploy/install.sh                     the website and the nightly runs, only for this server
@@ -10,9 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 folder=$PWD
-port=5002
+port=7152
 services=(job-radar.service job-radar-collect.service job-radar-send.service)
-timers=(job-radar-collect.timer job-radar-send.timer)
+starters=(job-radar.socket job-radar-collect.timer job-radar-send.timer) # these start the services
 
 stop() {
   echo "$*" >&2
@@ -37,7 +37,7 @@ if [ $# -gt 0 ]; then
   echo "$1" > data/system/domain
 fi
 domain=$(cat data/system/domain 2> /dev/null || true)
-if ! systemctl is-active -q job-radar && [ -n "$(ss -ltnH "sport = :$port")" ]; then
+if ! systemctl is-active -q job-radar.socket && [ -n "$(ss -ltnH "sport = :$port")" ]; then
   stop "Another program uses port $port. Change the port at the top of deploy/install.sh."
 fi
 
@@ -47,7 +47,7 @@ if ! dpkg -s python3-venv curl > /dev/null 2>&1; then
   apt_get install python3-venv curl
 fi
 [ -x .venv/bin/pip ] || python3 -m venv .venv
-.venv/bin/pip install -q --disable-pip-version-check -r requirements.txt
+.venv/bin/pip install -q --disable-pip-version-check --no-cache-dir -r requirements.txt
 times=$(.venv/bin/python -c "from jobradar.clock import READ_AT, SEND_AT; print(READ_AT, SEND_AT)")
 read -r read_at send_at <<< "$times"
 
@@ -70,19 +70,16 @@ for service in "${services[@]}"; do
   sudo mkdir -p "/etc/systemd/system/$service.d"
   sudo ln -sfn "$folder/data/system/limits.conf" "/etc/systemd/system/$service.d/limits.conf"
 done
-for unit in "${services[@]}" "${timers[@]}"; do
+for unit in jobradar.slice "${services[@]}" "${starters[@]}"; do
   fill "deploy/$unit" > "data/system/$unit"
   sudo ln -sfn "$folder/data/system/$unit" "/etc/systemd/system/$unit"
 done
+sudo rm -f /etc/systemd/system/multi-user.target.wants/job-radar.service # the website once ran all the time
 sudo systemctl daemon-reload
-sudo systemctl enable -q job-radar.service "${timers[@]}"
-sudo systemctl start "${timers[@]}"
-sudo systemctl restart job-radar.service
-for _ in $(seq 30); do
-  curl -fs -o /dev/null "http://127.0.0.1:$port/login" && break
-  sleep 1
-done
-curl -fs -o /dev/null "http://127.0.0.1:$port/login" || stop "The website did not start. This shows why: journalctl -u job-radar -n 50"
+sudo systemctl stop job-radar.socket job-radar.service
+sudo systemctl enable -q --now "${starters[@]}"
+curl -fsS --max-time 60 -o /dev/null "http://127.0.0.1:$port/login" ||
+  stop "The website did not start. This shows why: journalctl -u job-radar -n 50"
 systemctl list-timers --no-pager --no-legend 'job-radar*'
 
 # Does Chrome work with the same limits? Most sites can be read without it, so this is no reason to stop.
@@ -114,3 +111,4 @@ fi
 echo "== Done"
 [ -s data/private/users.txt ] || echo "Nobody can log in yet. Run: ./radar user you@example.com"
 [ -s data/private/gmail.txt ] || echo "There is no Gmail account to send with yet. Run: ./radar gmail"
+[ -s data/subscribers.txt ] || echo "Nobody gets the emails yet. Add the addresses on the website, under Settings."

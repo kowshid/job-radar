@@ -1,12 +1,26 @@
 # Set up Job Radar on a server
 
 You need a server with Ubuntu 24.04, a Gmail account, and a domain at Cloudflare if you want to open
-the website from anywhere. A subdomain, such as `radar.example.com`, is fine too. Other websites can run
-on the same server. Job Radar never takes more than 3 GB of memory.
+the website from anywhere. A subdomain, such as `radar.example.com`, is fine too.
 
 Everything is in one folder. Outside of it, there are only links to the files in `data/system`, and
 Google Chrome, because some career pages only show their jobs in a browser. Chrome gets its updates
 together with Ubuntu's own security updates.
+
+## What it takes from the server
+
+Other websites can run on the same server, and they come first.
+
+| | |
+| --- | --- |
+| Port | 7152, only inside the server. You can change it at the top of `deploy/install.sh` |
+| Memory, most of the time | Nothing. The website starts when somebody opens it, takes about 50 MB, and ends after 5 minutes without visitors |
+| Memory, during the nightly run | At most 1 GB, for 10 to 45 minutes. If a career page needs more, only that page is given up |
+| CPU | Only the time that no other program wants, and never more than one core |
+| Disk | About 600 MB: 400 for Google Chrome, 200 for Python packages, and a few for your own files |
+
+These limits are in `deploy/jobradar.slice`. They also count for `./radar collect` and the other commands that
+read career pages.
 
 ## The steps
 
@@ -48,13 +62,13 @@ login away. The website itself has no way to sign up.
 Before you have a domain, you can open the website from your own computer through an SSH tunnel:
 
 ```
-ssh -L 5002:localhost:5002 you@your-server
+ssh -L 7152:localhost:7152 you@your-server
 ```
 
-As long as this runs, the website is at http://localhost:5002 (use Chrome or Firefox for this).
+As long as this runs, the website is at http://localhost:7152 (use Chrome or Firefox for this).
 
-Under Settings, write who gets the emails, and the job titles that go to the top. Under Companies, make
-a list and add links to career pages.
+Under Settings, add the people who get the emails. Under Companies, make a list and add links to career
+pages. Job titles shows what each section of the email looks for.
 
 ### 5. Connect your domain
 
@@ -108,14 +122,29 @@ Good to know:
   sites that is a good idea.
 - A company can be on more than one list. Its page is still read only once.
 
+## Job titles and sections
+
+A new job goes into a section of the email when its title has one of the titles of that section. On the
+website, under Job titles, you can add and remove them. This counts at once, also for the jobs of the last
+nights on the website.
+
+- Small differences don't matter. "Solution architect" also finds Solutions Architect, "cyber security" finds
+  Cybersecurity, and "IT analyst" finds IT Business Analyst.
+- One word finds a lot. "Data" also finds data centers, and "technical" also finds technical sales. Add
+  "data center" or "technical sales" under Keep out, and those jobs go to the other new jobs instead.
+- A job is only in one section. If it fits more than one, the words that come first in its title decide.
+
+All of this is in `data/config.yml`, which is there after your first change on the website. In the file, you can
+also rename the sections or add one.
+
 ## The rules for an email
 
 - The career pages are read at 05:00 UTC and the emails go out at 06:00 UTC. Both times are at the top of
   `jobradar/clock.py`. After you change them, run `deploy/install.sh` again.
 - Only jobs in the US, and jobs that don't say where they are. If it is not clear whether a place is
   in the US, the job stays in.
-- At most 100 new jobs from one page in one day. If there are more, the ones that match your titles come
-  first, then the newest, and the email says which page had more.
+- At most 100 new jobs from one page in one day. If there are more, the ones in a section come first, then
+  the newest, and the email says which page had more.
 - A company without a new job for 15 days is listed as quiet.
 
 You can change all of this under Settings, or in `data/config.yml`.
@@ -158,8 +187,8 @@ This stops everything and takes the links away. The folder and Google Chrome sta
 - **No email at 06:00 UTC.** `journalctl -u job-radar-send -n 50` says why, and
   `journalctl -u job-radar-collect -n 50` shows the reading before it. An email that could not be sent is
   tried again a few times, and then on the next three nights.
-- **The website is not there.** `systemctl status job-radar` shows whether it runs, and
-  `journalctl -u job-radar -n 50` shows why not.
+- **The website is not there.** `systemctl status job-radar.socket` shows whether it waits for visitors, and
+  `journalctl -u job-radar -n 50` shows why it did not start.
 - **Cloudflare shows error 526.** The certificate on the server is not right. Do step 5 again.
 - **A company has the note "Could not check".** The reason is next to it. If it stays there for days, run
   `./radar check LINK` on your own computer. If that works, the site refuses the server.

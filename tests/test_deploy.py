@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from jobradar import cli
+from jobradar import cli, sources
 
-DEPLOY = Path(__file__).parent.parent / "deploy"
-INSTALL = (DEPLOY / "install.sh").read_text()
-UNITS = sorted(DEPLOY.glob("job-radar*"))
+ROOT = Path(__file__).parent.parent
+DEPLOY = ROOT / "deploy"
+INSTALL, UNINSTALL = ((DEPLOY / f"{name}.sh").read_text() for name in ("install", "uninstall"))
+KINDS = {".service", ".socket", ".timer", ".slice"}
+UNITS = sorted(path for path in DEPLOY.iterdir() if path.suffix in KINDS)
 
 
 def test_everything_that_is_left_open_gets_filled_in():
@@ -19,7 +21,7 @@ def test_everything_that_is_left_open_gets_filled_in():
 
 
 def test_every_unit_is_installed():
-    assert {path.name for path in UNITS} <= set(re.findall(r"job-radar[\w-]*\.(?:service|timer)", INSTALL))
+    assert {path.name for path in UNITS} <= set(re.findall(r"job-?radar[\w-]*\.\w+", INSTALL))
 
 
 def test_the_units_use_commands_that_exist(capsys):
@@ -29,3 +31,28 @@ def test_the_units_use_commands_that_exist(capsys):
         with pytest.raises(SystemExit) as end:
             cli.main([name, "--help"])
         assert end.value.code == 0
+
+
+def test_everything_shares_the_same_limits():
+    (group,) = DEPLOY.glob("*.slice")
+    assert f"Slice={group.name}" in (DEPLOY / "limits.conf").read_text()
+    assert f"--slice={group.name}" in (ROOT / "radar").read_text()
+    assert group.name in UNINSTALL
+
+
+def test_one_port_everywhere(monkeypatch):
+    (port,) = re.findall(r"^port=(\d+)$", INSTALL, re.M)
+    guides = (ROOT / "README.md").read_text() + (ROOT / "SETUP.md").read_text()
+    assert set(re.findall(r"localhost:(\d+)|-L (\d+):", guides)) == {(port, ""), ("", port)}
+    used = []
+    monkeypatch.setattr(cli, "serve", lambda options: used.append(options.port))
+    cli.main(["serve"])
+    assert used == [int(port)]
+
+
+def test_every_reader_is_on_the_list():
+    folder = Path(sources.__file__).parent
+    assert set(sources.SOURCES) == {path.stem for path in folder.glob("*.py")} - {"__init__"}
+    for name, reader in sources.SOURCES.items():
+        assert reader.NAME and reader.read, name
+    assert sources.SOURCES.get("unknown") is None and "unknown" not in sources.SOURCES

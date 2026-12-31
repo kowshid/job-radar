@@ -7,8 +7,9 @@ import copy
 import json
 import random
 import socket
+import sys
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Awaitable, Iterable
 from typing import Any
 from urllib.parse import urlsplit
@@ -19,13 +20,59 @@ from .chrome import Chrome
 from .models import NoConnection, SourceError, bad_answer
 
 TRIES = 4
-TRIES_WHEN_ASKED = 7  # when the site itself asks to come back later
 BUSY = {408, 425, 429, 500, 502, 503, 504}
 LONGEST_WAIT = 60  # seconds
+
+# How a site is asked for its pages, in seconds. When it says that it is too much, everything takes twice as long.
+AT_ONCE = 4
+GAP, LONGEST_GAP = 0.25, 8.0  # between two requests
+REST = 10.0  # after the site said it
+MOST_REFUSED = 12  # times that one request is tried again
 HEADERS = {
     "User-Agent": "job-radar/1.0 (personal job alert, reads each site once a day)",
     "Accept-Language": "en-US,en;q=0.8",
 }
+
+
+class Pace:
+    """How fast the requests to one site can follow each other. All of them share it."""
+
+    def __init__(self, site: str, pause: float, patience: float):
+        self.gate = asyncio.Semaphore(AT_ONCE)
+        self._site, self._pause, self._patience = site, pause, patience
+        self._gap = GAP * pause
+        self._free = 0.0  # when the next request can start
+        self._slower = 0.0  # when it last got slower
+        self._refused = 0  # times in a row
+        self._trouble: float | None = None  # since when it has only refused
+
+    async def turn(self) -> float:
+        """Wait until the site can take the next request. Returns the time."""
+        while (rest := self._free - time.monotonic()) > 0:
+            self._check()
+            await asyncio.sleep(rest)
+        now = time.monotonic()
+        self._free = now + self._gap
+        return now
+
+    def answered(self) -> None:
+        self._refused, self._trouble = 0, None
+
+    def refused(self, sent: float, asked: float | None) -> None:
+        """The site wants fewer requests. The ones that were already on their way then don't count again."""
+        if sent >= self._slower:
+            now = time.monotonic()
+            wait = asked or min(REST * 2**self._refused, LONGEST_WAIT) * self._pause
+            self._refused += 1
+            self._gap = min(self._gap * 2, LONGEST_GAP * self._pause)
+            self._slower, self._free = now, now + wait
+            self._trouble = self._trouble or now
+            print(f"{self._site} asks for fewer requests. Waiting {wait:.0f} seconds.", file=sys.stderr, flush=True)
+        self._check()
+
+    def _check(self) -> None:
+        if self._trouble and self._free - self._trouble > self._patience:
+            raise bad_answer(429)
 
 
 class Web:
@@ -33,9 +80,9 @@ class Web:
 
     def __init__(
         self,
-        per_site: int = 4,
         total: int = 30,
         pause: float = 1.0,
+        patience: float = 240,
         transport: httpx.AsyncBaseTransport | None = None,
         only_us: bool = False,
     ):
@@ -50,9 +97,9 @@ class Web:
         }
         self._client = httpx.AsyncClient(**self._options)
         self._total = asyncio.Semaphore(total)
-        self._sites: dict[str, asyncio.Semaphore] = defaultdict(lambda: asyncio.Semaphore(per_site))
+        self._paces: dict[str, Pace] = {}
         self._pause = pause
-        self._quiet: dict[str, float] = {}  # sites that asked for fewer requests, and until when to leave them alone
+        self._patience = patience  # seconds until it gives up on a site that only refuses
         self.requests: Counter[str] = Counter()  # how many went to each site
         self.chrome = Chrome()  # starts when it is first needed
 
@@ -93,16 +140,17 @@ class Web:
 
     async def _send(self, method: str, url: str, **options: Any) -> httpx.Response:
         site = urlsplit(url).netloc.lower()
+        pace = self._pace(site)
         problem = SourceError("the site did not answer")
-        tries, attempt = TRIES, 0
+        attempt = refused = 0
         while True:
             wait = None
-            while (rest := self._quiet.get(site, 0) - time.monotonic()) > 0:
-                await asyncio.sleep(rest)
             try:
-                async with self._sites[site], self._total:
-                    self.requests[site] += 1
-                    response = await self._client.request(method, url, **options)
+                async with pace.gate:
+                    sent = await pace.turn()
+                    async with self._total:
+                        self.requests[site] += 1
+                        response = await self._client.request(method, url, **options)
             except (httpx.InvalidURL, httpx.UnsupportedProtocol):
                 raise SourceError("this is not a web address", missing=True) from None
             except httpx.TimeoutException:
@@ -114,22 +162,33 @@ class Web:
                     raise SourceError("there is no website at this address", missing=True) from None
                 problem = NoConnection("could not connect to the site")
             else:
+                problem, wait = bad_answer(response.status_code), _asked_wait(response)
+                if response.status_code == 429:
+                    pace.refused(sent, wait)
+                    refused += 1
+                    if refused == MOST_REFUSED:
+                        raise problem
+                    continue
+                pace.answered()
                 if response.status_code < 400:
                     return response
-                problem = bad_answer(response.status_code)
                 if response.status_code not in BUSY:
                     raise problem
-                wait = _asked_wait(response)
-                if response.status_code == 429:  # then everything that goes to this site has to wait
-                    wait = wait or min(10 * 2**attempt, LONGEST_WAIT) * self._pause
-                    self._quiet[site] = time.monotonic() + wait
-                    tries = TRIES_WHEN_ASKED
+                wait = min(wait, LONGEST_WAIT) if wait else None
             attempt += 1
-            if attempt == tries:
+            if attempt == TRIES:
                 raise problem
             if wait is None:
                 wait = self._pause * 3 ** (attempt - 1) * random.uniform(0.7, 1.3)
             await asyncio.sleep(wait)
+
+    def _pace(self, site: str) -> Pace:
+        """A hiring system counts the requests to all of its customers together. So acme.wd5.myworkdayjobs.com
+        shares its pace with every other name in front of wd5.myworkdayjobs.com."""
+        shared = site.split(".", 1)[1] if site.count(".") > 1 else site
+        if shared not in self._paces:
+            self._paces[shared] = Pace(shared, self._pause, self._patience)
+        return self._paces[shared]
 
 
 class Session:
@@ -156,7 +215,7 @@ def _no_such_site(error: BaseException | None) -> bool:
 def _asked_wait(response: httpx.Response) -> float | None:
     """Some busy sites say how many seconds to wait."""
     value = response.headers.get("Retry-After", "")
-    return min(float(value), LONGEST_WAIT) if value.isdigit() else None
+    return float(value) if value.isdigit() else None
 
 
 def _as_json(response: httpx.Response) -> Any:

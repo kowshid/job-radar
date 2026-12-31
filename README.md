@@ -10,11 +10,12 @@ A small website shows the new jobs and changes the lists.
 
 - It finds a new job anywhere on a career page, not only on the first page of the list.
 - The emails arrive at 06:00 UTC, which is around midnight in the US. Jobs with a title you look for
-  are at the top. All others are counted for each company and listed in the attached file.
+  are at the top, in five sections: software, DevOps, IT, data and cyber security. All others are
+  counted for each company and listed in the attached file.
 - Jobs in other countries are left out. Jobs that don't say where they are stay in.
 - It says which companies had no new job for 15 days, and which pages could not be read.
-- The website is only for people with a login. They can see the new jobs, add and remove companies and
-  lists, and change the titles to look for and who gets the email.
+- The website is only for people with a login. They can see the new jobs, and add and remove companies,
+  job titles and the people who get the emails.
 - There is no database. Everything is in one folder, in files that you can open: a list is a text,
   CSV or Excel file with one company on each line.
 
@@ -45,21 +46,29 @@ still has the other jobs.
 it has seen, and a job is new when it was never there before. A job that disappears and comes back
 within 30 days is not new. Neither are old jobs that move up when others are taken down.
 
+**Finding a title that everybody writes differently.** "Cyber security" should also find a Cybersecurity
+Analyst, "solution architect" a Solutions Architect, and "IT analyst" an IT Business Analyst. So hyphens and
+plurals don't count, a word can be in two parts, and up to two other words can stand in between. On 13,000
+real job titles, this found 88 more jobs than the exact words, and nearly all of them were right.
+
 **Files instead of a database.** The website, the nightly run and a person with a text editor can all
 change the same files. Every change is written to a new file that then takes the place of the old one,
 and a lock keeps two programs from changing a file at the same time.
 
-**Sharing a server.** Job Radar opens many foreign websites, so systemd locks it in. It can't see the
-files of other programs, can only write in its own data folder, and can't reach the private network.
-It always waits for the other programs on the server, and it is the first to go when memory runs out.
+**Sharing a server.** Another website on the same server matters more, so systemd keeps Job Radar small. It
+only gets the time of the CPU that nobody else wants, and at most 1 GB of memory at night. The website takes
+none at all until somebody opens it: systemd listens on its port, starts it for a visitor within a second,
+and it ends itself after five minutes without one. Because Job Radar opens many foreign websites, it is also
+locked in. It can't see the files of other programs and can't reach the private network.
 
 **No night without an email.** If the reading takes too long, the email waits for it. If the server was
 off at that time, both runs start when it is back. If Gmail has a problem, it is tried again. And in
 all these cases, nobody gets the same email twice.
 
-**Being a good guest.** Each site gets a few requests at a time, once a day. When a site is busy,
-Job Radar waits. It says openly that it is a program, and when a site refuses it, it doesn't try to
-get around that.
+**Being a good guest.** Each site gets at most four requests a second, once a day. A hiring system counts
+as one site, no matter how many companies use it. When a site says that this is too much, Job Radar
+waits, and then asks more slowly. It says openly that it is a program, and when a site refuses it, it
+doesn't try to get around that.
 
 **Tests without a network.** They play night after night against pretend career sites that copy the
 odd habits of the real ones, and one of them uses the website in a real browser.
@@ -76,7 +85,7 @@ conda activate job-radar
 ./radar serve
 ```
 
-Then open http://localhost:8000. `./radar collect` does the nightly run right away, and
+Then open http://localhost:7152. `./radar collect` does the nightly run right away, and
 `./radar preview` shows the email. `python -m pytest` runs the tests.
 
 [SETUP.md](SETUP.md) has every step to run it on a server, with a domain and emails.
@@ -88,6 +97,7 @@ Then open http://localhost:8000. `./radar collect` does the nightly run right aw
 | `jobradar/sources/` | One reader for each hiring system |
 | `jobradar/pages.py`, `titles.py`, `places.py`, `chrome.py`, `sitemap.py` | Reading all other web pages |
 | `jobradar/collect.py`, `store.py` | The nightly run, and what it remembers |
+| `jobradar/match.py` | Which section a job belongs to |
 | `jobradar/render.py`, `mailer.py`, `sending.py` | The emails |
 | `jobradar/lists.py`, `links.py`, `config.py`, `files.py` | The files that people change |
 | `jobradar/website.py`, `people.py`, `page/` | The website |

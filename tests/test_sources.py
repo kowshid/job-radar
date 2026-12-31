@@ -1,6 +1,7 @@
 import asyncio
 import time
 from datetime import date
+from functools import partial
 
 import httpx
 import pytest
@@ -210,6 +211,48 @@ def test_a_site_that_asks_for_fewer_requests_is_left_alone_for_a_while():
 
     asyncio.run(run())
     assert len(times) == 3 and times[1] - times[0] >= 0.19
+
+
+def test_workday_counts_all_of_its_customers_together():
+    """After too many requests at a time, it refuses everybody for a while, no matter which company they ask for."""
+    internet, times, closed_until = Internet(), [], 0.0
+    for company in ("calvin", "gfs", "gvsu", "kla", "nordic", "swbc"):
+        site = internet.add_workday(company)
+        for number in range(200):
+            site.post(number)
+    workdays = dict(internet.sites)
+
+    def limited(host, request):
+        nonlocal closed_until
+        now = time.monotonic()
+        times.append(now)
+        if now >= closed_until and sum(now - at < 0.1 for at in times) > 5:
+            closed_until = now + 0.5
+        return httpx.Response(429) if now < closed_until else workdays[host](request)
+
+    internet.sites = {host: partial(limited, host) for host in workdays}
+
+    async def run():
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.01) as web:
+            return await asyncio.gather(*[workday.read(f"{host}/Careers", web) for host in workdays])
+
+    assert [len(jobs) for jobs in asyncio.run(run())] == [200] * 6
+    assert len(times) < 80  # there are 60 pages
+
+
+@pytest.mark.parametrize("headers, patience", [({"Retry-After": "3600"}, 240), ({}, 0.1)])
+def test_a_site_that_only_refuses_is_given_up_for_all_of_its_companies(headers, patience):
+    internet = Internet()
+    internet.sites["boards-api.greenhouse.io"] = lambda request: httpx.Response(429, headers=headers)
+
+    async def run():
+        async with Web(transport=httpx.MockTransport(internet.answer), pause=0.01, patience=patience) as web:
+            boards = [greenhouse.read(f"company-{number}", web) for number in range(20)]
+            return await asyncio.gather(*boards, return_exceptions=True)
+
+    started = time.monotonic()
+    assert {str(problem) for problem in asyncio.run(run())} == {"the site asked for fewer requests (429)"}
+    assert time.monotonic() - started < 2 and internet.requests["boards-api.greenhouse.io"] < 20
 
 
 @pytest.mark.parametrize(

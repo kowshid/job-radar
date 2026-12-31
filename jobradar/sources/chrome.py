@@ -6,7 +6,7 @@ import time
 
 from .. import pages
 from ..chrome import Tab
-from ..models import Job, Newest
+from ..models import Job, Newest, SourceError
 from ..web import Web
 
 NAME = "web page in Chrome"
@@ -22,6 +22,8 @@ async def read(address: str, web: Web) -> list[Job]:
         await tab.sort_by_date()
         await tab.show_most()
         shown = await jobs_on(tab)
+        if not shown and any(pages.is_waiting_room(html) for _, html in await tab.frames()):
+            raise SourceError(pages.PEOPLE_ONLY)
         jobs, seen, useless = dict(shown), [list(shown)], 0
         while useless < USELESS and await tab.press_more(useless):
             before, shown = shown, await jobs_on(tab)

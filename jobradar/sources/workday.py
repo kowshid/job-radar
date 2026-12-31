@@ -95,16 +95,20 @@ def open_site(board: str) -> Site:
 
 async def read(board: str, web: Web) -> list[Job]:
     site = open_site(board)
-    jobs: dict[str, Job] = {}
-    await _search(site, site.filters, web, jobs)
-    return list(jobs.values())
+    return list((await _search(site, site.filters, web)).values())
 
 
-async def _search(site: Site, filters: dict, web: Web, jobs: dict[str, Job], depth: int = 0) -> None:
-    """Read every page of one search into `jobs`."""
+async def _search(site: Site, filters: dict, web: Web, depth: int = 0) -> dict[str, Job]:
+    """Read every job of one search."""
     first = await _page(site, filters, 0, web)
-    jobs.update(first.jobs)
-    seen = first.count
+    jobs, seen = dict(first.jobs), first.count
+
+    if first.total >= MOST and depth < 3:
+        name, values = _best_split(first.filters, filters)
+        for value in values:
+            jobs |= await _search(site, {**filters, name: [value]}, web, depth + 1)
+        if len(jobs) >= first.total:
+            return jobs
 
     if first.total > PAGE:
         starts = range(PAGE, min(first.total, MOST), PAGE)
@@ -121,11 +125,7 @@ async def _search(site: Site, filters: dict, web: Web, jobs: dict[str, Job], dep
             page = await _page(site, filters, start, web)
             jobs.update(page.jobs)
             count, start = page.count, start + PAGE
-
-    if first.total >= MOST and depth < 3:
-        name, values = _best_split(first.filters, filters)
-        for value in values:
-            await _search(site, {**filters, name: [value]}, web, jobs, depth + 1)
+    return jobs
 
 
 async def _page(site: Site, filters: dict, start: int, web: Web) -> Page:

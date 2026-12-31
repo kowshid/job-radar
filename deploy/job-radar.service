@@ -1,14 +1,10 @@
 [Unit]
 Description=Job Radar website
-After=network-online.target
-Wants=network-online.target
+# job-radar.socket starts it for a visitor. After 5 minutes without one, it ends by itself and takes no memory.
 
 [Service]
 User=@USER@
 WorkingDirectory=@FOLDER@
-ExecStart=@FOLDER@/.venv/bin/gunicorn --bind 127.0.0.1:@PORT@ --workers 1 --threads 8 --timeout 120 "jobradar.website:create()"
+ExecStart=@FOLDER@/.venv/bin/gunicorn --no-control-socket --workers 1 --threads 8 --timeout 120 "jobradar.website:create(rest_after=300)"
 Restart=on-failure
 RestartSec=5
-
-[Install]
-WantedBy=multi-user.target

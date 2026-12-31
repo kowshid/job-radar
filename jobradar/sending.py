@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
-from . import clock, lists
+from . import clock, config, lists
 from .mailer import Mailbox, MailError
 from .store import Store
 from .text import count
@@ -40,10 +40,10 @@ def send_reports(
                     waiting.append((name, report))
     if not waiting:
         return [f"The emails for {today} were already sent."]
-    failed, done = [], []
+    failed, done, settings = [], [], config.load(store.config_file)
     with open_mailbox() as mailbox:
         for name, report in waiting:
-            problems = _send(name, report, subscribers, store, mailbox, now)
+            problems = _send(name, report, settings, subscribers, store, mailbox, now)
             failed += problems
             if not problems:
                 number = count(len(report["sent"]), "subscriber")
@@ -54,7 +54,13 @@ def send_reports(
 
 
 def _send(
-    name: str, report: dict, subscribers: list[str], store: Store, mailbox: Mailbox, now: Callable[[], datetime]
+    name: str,
+    report: dict,
+    settings: config.Config,
+    subscribers: list[str],
+    store: Store,
+    mailbox: Mailbox,
+    now: Callable[[], datetime],
 ) -> list[str]:
     """Send to everybody, and remember who got it, so that trying again never sends it twice."""
     failed = []
@@ -62,7 +68,7 @@ def _send(
         if address in report["sent"]:
             continue
         try:
-            mailbox.send(mailbox.report_message(report, address))
+            mailbox.send(mailbox.report_message(report, settings, address))
         except MailError as error:
             failed.append(f"{report['list']} to {address}: {error}")
             continue

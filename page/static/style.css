@@ -242,6 +242,10 @@ input[type="file"] {
   gap: 8px;
 }
 
+.controls + .filters:not(:empty) {
+  margin-top: 16px;
+}
+
 button {
   padding: 0 16px;
   background: transparent;
@@ -315,16 +319,27 @@ form.new {
   color: var(--warning);
 }
 
-.settings {
-  gap: 24px;
+/* An input with its button in one line */
+form.adder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  max-width: none;
+  margin-top: 12px;
 }
 
-.settings h2 {
-  margin: 0;
+.adder .field {
+  flex: 1 1 200px;
+  max-width: 340px;
 }
 
-.settings input[type="number"] {
-  width: 120px;
+.adder .done {
+  gap: 0;
+}
+
+.adder .note:not(:empty) {
+  margin-left: 16px;
 }
 
 .adding {
@@ -419,6 +434,93 @@ details li span:last-child {
   grid-column: 2 / -1;
 }
 
+/* Job titles and settings. Each section has its name on the left. The titles are strips too, only smaller. */
+
+.titles > .note {
+  max-width: 78ch;
+  margin: 0 0 8px;
+}
+
+.titles section,
+.settings section {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.settings section:first-child {
+  padding-top: 0;
+}
+
+.titles section:last-child,
+.settings section:last-child {
+  border: 0;
+}
+
+section h2,
+section .note {
+  margin: 0;
+}
+
+.strips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+section .note + .strips {
+  margin-top: 12px;
+}
+
+.strips li {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  border-left: 8px solid var(--match);
+  background: var(--strip);
+}
+
+.strips .out {
+  border-color: var(--rule);
+}
+
+.strips button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  color: var(--soft);
+}
+
+.strips button:hover {
+  color: var(--warning);
+}
+
+.settings .strips {
+  display: grid;
+  max-width: 460px;
+}
+
+.settings .strips li {
+  justify-content: space-between;
+}
+
+.settings .strips button {
+  padding: 0 12px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.settings input[type="number"] {
+  width: 120px;
+}
+
 /* Companies */
 
 table {
@@ -500,6 +602,12 @@ tr.problem {
   .controls {
     display: grid;
     justify-content: stretch;
+  }
+
+  .titles section,
+  .settings section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
   .field:last-child {

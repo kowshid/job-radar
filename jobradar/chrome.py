@@ -2,6 +2,9 @@
 
 It is a plain Chrome without a window. It does not hide that it is run by a program, so a site
 that doesn't want that can say no. Such a site is listed under "Could not check".
+
+Chrome takes most of the memory of the nightly run. So it opens few pages at a time, and it is closed
+whenever no page needs it.
 """
 
 from __future__ import annotations
@@ -11,8 +14,8 @@ import os
 import re
 import sys
 import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
 from typing import Any
 
 from playwright.async_api import Browser, Error, Page, async_playwright
@@ -21,7 +24,13 @@ from playwright.async_api import TimeoutError as TooSlow
 from .models import SourceError, bad_answer
 from .pages import PEOPLE_ONLY, is_waiting_room
 
-TABS = 4  # pages open at the same time
+TABS = 2  # pages open at the same time
+SMALLER = [  # what makes Chrome take less memory
+    "--blink-settings=imagesEnabled=false",
+    "--disable-gpu",
+    # All parts of a page share one process. There is no login in this Chrome that one website could steal from another.
+    "--disable-site-isolation-trials",
+]
 SECONDS = 45  # the longest wait for a page to answer
 WAITING_ROOM = 30  # seconds to wait when a site puts a check before its page
 LONGEST = 240  # seconds for everything that is done with one page
@@ -31,6 +40,7 @@ CHROMES = (
     {"channel": "chrome", "chromium_sandbox": False},  # some servers can't use Chrome's sandbox
 )
 NOT_THERE = re.compile(r"is not found at|Executable doesn't exist")
+CRASHED = re.compile(r"crashed|has been closed")
 NO_CHROME = "this page needs Google Chrome, and it is not on this computer"
 NOT_STARTED = "this page needs Google Chrome, and it did not start"
 
@@ -114,19 +124,24 @@ class Chrome:
     def __init__(self) -> None:
         self._playwright = None
         self._browser: Browser | None = None
-        self._starting = asyncio.Lock()
+        self._changing = asyncio.Lock()  # while it starts or closes
         self._tabs = asyncio.Semaphore(TABS)
+        self._wanted = 0  # pages that are open or wait for their turn
 
     async def close(self) -> None:
-        with suppress(Error):
-            if self._browser:
-                await self._browser.close()
-        if self._playwright:
-            await self._playwright.stop()
-        self._browser = self._playwright = None
+        """Take it out of the memory, unless somebody is waiting for a page. It starts again when it is needed."""
+        async with self._changing:
+            if self._wanted:
+                return
+            with suppress(Error):
+                if self._browser:
+                    await self._browser.close()
+            if self._playwright:
+                await self._playwright.stop()
+            self._browser = self._playwright = None
 
     async def _start(self) -> Browser:
-        async with self._starting:
+        async with self._changing:
             if self._browser and self._browser.is_connected():
                 return self._browser
             self._playwright = self._playwright or await async_playwright().start()
@@ -135,9 +150,7 @@ class Chrome:
                 if not options["chromium_sandbox"] and not (os.environ.get("CI") or os.geteuid() == 0):
                     continue
                 try:
-                    self._browser = await self._playwright.chromium.launch(
-                        args=["--blink-settings=imagesEnabled=false"], **options
-                    )
+                    self._browser = await self._playwright.chromium.launch(args=SMALLER, **options)
                     return self._browser
                 except Error as error:
                     if not NOT_THERE.search(error.message):
@@ -149,9 +162,10 @@ class Chrome:
     @asynccontextmanager
     async def open(self, address: str, answers: list | None = None) -> AsyncIterator[Tab]:
         """Use it as `async with chrome.open(address) as tab:`. Everything the page loads is added to `answers`."""
-        async with self._tabs:
-            browser = await self._start()
-            try:
+        self._wanted += 1
+        try:
+            async with self._tabs:
+                browser = await self._start()
                 async with asyncio.timeout(LONGEST):
                     page = await browser.new_page(locale="en-US")
                     try:
@@ -163,11 +177,24 @@ class Chrome:
                     finally:
                         with suppress(Error):
                             await page.close()
-            except (TimeoutError, TooSlow):
-                raise SourceError("the page took too long in Chrome") from None
-            except Error as error:
-                reason = re.search(r"net::(ERR_\w+)", str(error))  # which of the two hung up, and why
-                raise SourceError("Chrome could not open the page" + (f" ({reason[1]})" if reason else "")) from None
+        except (TimeoutError, TooSlow):
+            raise SourceError("the page took too long in Chrome") from None
+        except Error as error:
+            reason = re.search(r"net::(ERR_\w+)", str(error))  # which of the two hung up, and why
+            raise SourceError("Chrome could not open the page" + (f" ({reason[1]})" if reason else "")) from None
+        finally:
+            self._wanted -= 1
+            await self.close()
+
+
+@contextmanager
+def _can_be_gone() -> Iterator[None]:
+    """One part of a page can go away at any time. It is only a problem when the server has stopped the whole page."""
+    try:
+        yield
+    except Error as error:
+        if CRASHED.search(error.message):
+            raise SourceError("the page took too much memory in Chrome") from None
 
 
 class Tab:
@@ -209,7 +236,7 @@ class Tab:
         """The address and the HTML of the page, and of every page inside it."""
         found = []
         for frame in self._page.frames:
-            with suppress(Error):
+            with _can_be_gone():
                 if frame.url.startswith("http"):
                     found.append((frame.url, await frame.content()))
         return found
@@ -217,7 +244,7 @@ class Tab:
     async def _try(self, script: str, value: int | None = None) -> bool:
         """Run a script in the page and in the pages inside it, until it has done something in one of them."""
         for frame in self._page.frames:
-            with suppress(Error):
+            with _can_be_gone():
                 if await frame.evaluate(script, value):
                     await self._settle()
                     return True

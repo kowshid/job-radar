@@ -6,9 +6,10 @@ cd "$(dirname "$0")/.."
 
 if [ -L /etc/systemd/system/job-radar.service ]; then
   sudo systemctl stop 'job-radar*'
-  sudo systemctl disable -q job-radar.service job-radar-collect.timer job-radar-send.timer
+  sudo systemctl disable -q job-radar.socket job-radar-collect.timer job-radar-send.timer
 fi
 sudo rm -rf /etc/systemd/system/job-radar{,-collect,-send}.service{,.d} /etc/systemd/system/job-radar-{collect,send}.timer
+sudo rm -f /etc/systemd/system/job-radar.socket /etc/systemd/system/jobradar.slice
 sudo rm -f /etc/apt/apt.conf.d/51job-radar
 sudo systemctl daemon-reload
 if [ -L /etc/nginx/sites-enabled/job-radar ]; then

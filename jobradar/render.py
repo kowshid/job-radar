@@ -1,4 +1,8 @@
-"""Turns a report into an email: a subject, a plain text part, an HTML part and a CSV file."""
+"""Turns a report into an email: a subject, a plain text part, an HTML part and a CSV file.
+
+The settings say which section each job goes into. That is worked out here and not saved in the report,
+so a title that somebody adds counts from that moment on.
+"""
 
 from __future__ import annotations
 
@@ -9,43 +13,55 @@ from datetime import date
 from html import escape
 from itertools import groupby
 
+from .config import Config
+from .match import section_of
 from .text import count, slug
 
 GMAIL_CUTS_AT = 95_000  # Gmail hides the end of emails above 102 KB
-MOST_MATCHES = 150
+MOST_JOBS = 150  # in one section
 MOST_LINKED = 40  # longer lists of companies are shown as plain names
 
 # Colors that read well on white, and that mail apps can turn around for dark mode.
 INK, SOFT, LINE, BLUE = "#1f2328", "#59636e", "#d1d9e0", "#0b57d0"
 
 
-def subject(report: dict) -> str:
-    return f"{report['list']}: {headline(report)} - {_short(report['day'], year=True)}"
+def subject(report: dict, config: Config) -> str:
+    return f"{report['list']}: {headline(report, config)} - {_short(report['day'], year=True)}"
 
 
-def headline(report: dict) -> str:
-    matching, others = _split(report)
+def headline(report: dict, config: Config) -> str:
+    sections, others = sort_jobs(report, config)
+    matching = sum(map(len, sections.values()))
     if report["links"] and len(report["problems"]) == report["links"]:
         return "Job check failed"
     if matching and others:
-        return f"{count(len(matching), 'matching job')} and {count(len(others), 'other')}"
+        return f"{count(matching, 'matching job')} and {count(len(others), 'other')}"
     if matching:
-        return count(len(matching), "matching job")
+        return count(matching, "matching job")
     if others:
         return f"No matching jobs, {count(len(others), 'other')}"
     return "No new jobs"
 
 
-def attachment(report: dict) -> tuple[str, str] | None:
-    """Every new job, also the ones that don't match. None when there are none."""
+def sort_jobs(report: dict, config: Config) -> tuple[dict[str, list[dict]], list[dict]]:
+    """The jobs of each section that has any, in the order of the settings, and all other jobs."""
+    sections: dict[str, list[dict]] = {name: [] for name in [*config.sections, ""]}
+    for job in report["jobs"]:
+        sections[section_of(job["title"], config)].append(job)
+    others = sections.pop("")
+    return {name: jobs for name, jobs in sections.items() if jobs}, others
+
+
+def attachment(report: dict, config: Config) -> tuple[str, str] | None:
+    """Every new job, also the ones that are in no section. None when there are none."""
     if not report["jobs"]:
         return None
     file = io.StringIO()
     writer = csv.writer(file, lineterminator="\n")
-    writer.writerow(["company", "title", "place", "posted", "matches", "link"])
+    writer.writerow(["section", "company", "title", "place", "posted", "link"])
     for job in report["jobs"]:
-        row = [job["company"], job["title"], job["place"], job["posted"], "yes" if job["match"] else "", job["url"]]
-        writer.writerow([_harmless(cell) for cell in row])
+        cells = [job[part] for part in ("company", "title", "place", "posted", "url")]
+        writer.writerow([_harmless(cell) for cell in (section_of(job["title"], config), *cells)])
     return f"new-jobs-{slug(report['list'])}-{report['day']}.csv", file.getvalue()
 
 
@@ -57,20 +73,20 @@ def _harmless(cell: str) -> str:
 # Plain text
 
 
-def text(report: dict) -> str:
-    matching, others = _split(report)
-    lines = [_when(report), headline(report), ""]
+def text(report: dict, config: Config) -> str:
+    sections, others = sort_jobs(report, config)
+    lines = [_when(report), headline(report, config), *_numbers(sections), ""]
 
-    if matching:
-        lines += ["MATCHING JOBS", ""]
-        for company, titles in _grouped(matching[:MOST_MATCHES]):
+    for name, some in sections.items():
+        lines += [f"{name.upper()}: {len(some):,}", ""]
+        for company, titles in _grouped(some[:MOST_JOBS]):
             lines.append(company)
             for title, jobs in titles:
                 lines.append(f"  {title}")
                 lines += [f"    {_where_and_when(job)}{job['url']}" for job in jobs]
             lines.append("")
-        if len(matching) > MOST_MATCHES:
-            lines += [f"{len(matching) - MOST_MATCHES} more are in the attached file.", ""]
+        if len(some) > MOST_JOBS:
+            lines += [f"{len(some) - MOST_JOBS:,} more are in the attached file.", ""]
     if others:
         lines += ["OTHER NEW JOBS (all in the attached file)", ""]
         lines += [f"  {company}: {number}" for company, _, number in _tally(others)] + [""]
@@ -93,28 +109,28 @@ def text(report: dict) -> str:
 # HTML
 
 
-def html(report: dict) -> str:
-    """Show fewer matches if the email would otherwise be cut off."""
-    most = MOST_MATCHES
+def html(report: dict, config: Config) -> str:
+    """Show fewer jobs in each section if the email would otherwise be cut off."""
+    most = MOST_JOBS
     while True:
-        page = _page(report, most)
+        page = _page(report, config, most)
         if len(page.encode()) < GMAIL_CUTS_AT or most <= 10:
             return page
         most //= 2
 
 
-def _page(report: dict, most: int) -> str:
-    matching, others = _split(report)
-    body = []
-    if matching:
-        body.append(_heading("Matching jobs"))
-        for company, titles in _grouped(matching[:most]):
+def _page(report: dict, config: Config, most: int) -> str:
+    sections, others = sort_jobs(report, config)
+    body = [_paragraph(line) for line in _numbers(sections)]
+    for name, some in sections.items():
+        body.append(_heading(name, len(some)))
+        for company, titles in _grouped(some[:most]):
             body.append(f'<p style="margin:20px 0 6px;font-size:14px;color:{SOFT}">{escape(company)}</p>')
             body += [_job(title, jobs) for title, jobs in titles]
-        if len(matching) > most:
-            body.append(_paragraph(f"{len(matching) - most} more are in the attached file."))
+        if len(some) > most:
+            body.append(_paragraph(f"{len(some) - most:,} more are in the attached file."))
     if others:
-        body.append(_heading("Other new jobs"))
+        body.append(_heading("Other new jobs", len(others)))
         body.append(_table([(_link(url, company), f"{number:,}") for company, url, number in _tally(others)]))
         body.append(_paragraph("The attached file lists all of them."))
     if report["cut"]:
@@ -141,12 +157,12 @@ def _page(report: dict, most: int) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(subject(report))}</title>
+<title>{escape(subject(report, config))}</title>
 </head>
 <body style="margin:0;padding:24px 16px;background:#ffffff;color:{INK};font:16px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif">
 <div style="max-width:640px;margin:0 auto">
 <p style="margin:0;font-size:14px;color:{SOFT}">{escape(_when(report))}</p>
-<h1 style="margin:4px 0 0;font-size:24px;line-height:1.25">{escape(headline(report))}</h1>
+<h1 style="margin:4px 0 0;font-size:24px;line-height:1.25">{escape(headline(report, config))}</h1>
 {chr(10).join(body)}
 <p style="margin:40px 0 0;padding-top:16px;border-top:1px solid {LINE};font-size:14px;color:{SOFT}">{escape(_footer(report))}</p>
 </div>
@@ -185,8 +201,9 @@ def _table(rows: list[tuple[str, str]]) -> str:
     return f'<table role="presentation" style="width:100%;border-collapse:collapse">{"".join(lines)}</table>'
 
 
-def _heading(words: str) -> str:
-    return f'<h2 style="margin:32px 0 8px;font-size:18px;line-height:1.3">{escape(words)}</h2>'
+def _heading(words: str, number: int = 0) -> str:
+    total = f' <span style="font-weight:400;color:{SOFT}">{number:,}</span>' if number else ""
+    return f'<h2 style="margin:32px 0 8px;font-size:18px;line-height:1.3">{escape(words)}{total}</h2>'
 
 
 def _paragraph(words: str) -> str:
@@ -203,8 +220,9 @@ def _link(url: str, words: str, bold: bool = False) -> str:
 # Shared
 
 
-def _split(report: dict) -> tuple[list[dict], list[dict]]:
-    return [job for job in report["jobs"] if job["match"]], [job for job in report["jobs"] if not job["match"]]
+def _numbers(sections: dict[str, list[dict]]) -> list[str]:
+    """One line that says how many jobs each section has, if there is more than one."""
+    return [", ".join(f"{name} {len(jobs):,}" for name, jobs in sections.items())] if len(sections) > 1 else []
 
 
 def _grouped(jobs: list[dict]):
@@ -220,7 +238,7 @@ def _cut_heading(report: dict) -> str:
 
 
 def _cut_note(report: dict) -> str:
-    return f"Only {report['most_per_site']} are in this email: the ones that match first, then the newest. See the rest here:"
+    return f"Only {report['most_per_site']} are in this email: the ones in a section first, then the newest. See the rest here:"
 
 
 def cut_at(item: dict) -> str:

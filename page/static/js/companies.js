@@ -1,6 +1,6 @@
 // The companies on one list, how they are doing, and the forms to add and remove them.
 
-import { ask, count, day, el, field, form, note, outside } from "./dom.js";
+import { ask, choices, count, day, el, field, form, note, outside } from "./dom.js";
 
 const FILTERS = { all: "All", quiet: "Quiet", problem: "Could not check", new: "New" };
 
@@ -66,9 +66,13 @@ export class Companies {
   }
 
   #draw() {
-    const kinds = Object.keys(FILTERS).filter((kind) => kind === "all" || this.companies.some(({ state }) => state === kind));
-    if (!kinds.includes(this.filter)) this.filter = "all";
-    this.filters.replaceChildren(...kinds.map((kind) => this.#button(kind)));
+    const number = (kind) => this.companies.filter(({ state }) => kind === "all" || state === kind).length;
+    if (!number(this.filter)) this.filter = "all";
+    const kinds = Object.keys(FILTERS).filter((kind) => kind === "all" || number(kind));
+    choices(this.filters, kinds.map((kind) => [kind, FILTERS[kind], number(kind)]), this.filter, (kind) => {
+      this.filter = kind;
+      this.#draw();
+    });
     const words = this.search.value.trim().toLowerCase();
     const shown = this.companies.filter(
       ({ name, url, state }) =>
@@ -80,18 +84,6 @@ export class Companies {
         ? el("table", {}, el("thead", {}, el("tr", {}, head)), el("tbody", {}, shown.map((one) => this.#row(one))))
         : note(this.companies.length ? "No company fits this." : "The list is empty."),
     );
-  }
-
-  /** A button that shows some of the companies. */
-  #button(kind) {
-    const number = this.companies.filter(({ state }) => kind === "all" || state === kind).length;
-    const choose = () => {
-      this.filter = kind;
-      this.#draw();
-    };
-    const pressed = String(kind === this.filter);
-    const total = el("span", {}, number.toLocaleString("en-US"));
-    return el("button", { onclick: choose, "aria-pressed": pressed }, `${FILTERS[kind]} `, total);
   }
 
   #row({ name, url, open_jobs, last_new, state, note: text }) {

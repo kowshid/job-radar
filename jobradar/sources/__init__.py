@@ -1,6 +1,6 @@
 """One reader for each hiring system, and two for ordinary web pages.
 
-To support another system, add a module here and put it in SOURCES below. It needs:
+To support another system, add a module here and put its name in the list below. It needs:
 
     NAME                          what people call it
     read(board, web)              every open job on a board, as a list of Job. A site that can sort by
@@ -16,57 +16,37 @@ and what it has of these:
     details(job, board, web)      fill in a job's place and day, if the list left them out
 """
 
-from . import (
-    adp,
-    ashby,
-    brassring,
-    chrome,
-    dayforce,
-    eightfold,
-    greenhouse,
-    isolved,
-    lever,
-    myjobs,
-    oracle,
-    page,
-    paycom,
-    paycor,
-    paylocity,
-    phenom,
-    radancy,
-    sense,
-    smartrecruiters,
-    successfactors,
-    ukg,
-    workday,
-    zoho,
-)
+from __future__ import annotations
 
-SOURCES = {
-    "workday": workday,
-    "greenhouse": greenhouse,
-    "lever": lever,
-    "ashby": ashby,
-    "smartrecruiters": smartrecruiters,
-    "oracle": oracle,
-    "adp": adp,
-    "myjobs": myjobs,
-    "ukg": ukg,
-    "paycor": paycor,
-    "paylocity": paylocity,
-    "paycom": paycom,
-    "dayforce": dayforce,
-    "isolved": isolved,
-    "zoho": zoho,
-    "phenom": phenom,
-    "radancy": radancy,
-    "successfactors": successfactors,
-    "eightfold": eightfold,
-    "brassring": brassring,
-    "sense": sense,
-    "page": page,
-    "chrome": chrome,
-}
+from collections.abc import Iterator, Mapping
+from importlib import import_module
+from types import ModuleType
+
+_NAMES = """
+    workday greenhouse lever ashby smartrecruiters oracle adp myjobs ukg paycor paylocity paycom dayforce isolved zoho
+    phenom radancy successfactors eightfold brassring sense page chrome
+""".split()
+
+
+class _Sources(Mapping[str, ModuleType]):
+    """The readers by their names. A reader is loaded when it is first used, because the website only needs the names."""
+
+    def __getitem__(self, name: str) -> ModuleType:
+        if name not in _NAMES:
+            raise KeyError(name)
+        return import_module(f"{__name__}.{name}")
+
+    def __contains__(self, name: object) -> bool:
+        return name in _NAMES
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(_NAMES)
+
+    def __len__(self) -> int:
+        return len(_NAMES)
+
+
+SOURCES = _Sources()
 
 # A link that could not be read when it was added. It stays on the list and shows in the email.
 UNKNOWN = "unknown"

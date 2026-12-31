@@ -14,7 +14,7 @@ from . import lists
 from .clock import now, us_day
 from .config import Config
 from .links import Link, key
-from .match import title_matches
+from .match import section_of
 from .models import Job, Newest, SourceError
 from .places import in_the_us, is_abroad
 from .reading import read_link
@@ -55,11 +55,11 @@ async def collect(
             nights[link.id] = _compare(reading, known.get(link.id) or Status(), config, store, day)
         store.remember([link])
 
-    matching = await _look_up(nights, all_links, config, web)
+    await _look_up(nights, all_links, config, web)
     store.forget_others(all_links, day)
     store.save_status({link_id: night.state for link_id, night in nights.items()})
 
-    reports = {name: _report(name, links, nights, matching, config, day) for name, links in all_links.items() if links}
+    reports = {name: _report(name, links, nights, config, day) for name, links in all_links.items() if links}
     for name, report in reports.items():
         _keep_unsent(store.load_report(name, day), report)
         store.save_report(name, report)
@@ -171,10 +171,10 @@ def _compare(reading: Reading, state: Status, config: Config, store: Store, day:
 
 
 def _best(jobs: list[Job], config: Config) -> list[Job]:
-    """At most `most_per_site` jobs: the ones with a matching title first, then the newest."""
+    """At most `most_per_site` jobs: the ones that are in a section first, then the newest."""
     if len(jobs) <= config.most_per_site:
         return jobs
-    order = sorted(jobs, key=lambda job: (not title_matches(job, config), -(job.posted or date.min).toordinal()))
+    order = sorted(jobs, key=lambda job: (not section_of(job.title, config), -(job.posted or date.min).toordinal()))
     return order[: config.most_per_site]
 
 
@@ -186,10 +186,12 @@ def _last_new(state: Status, fresh: list[Job], jobs: list[Job], day: date) -> da
     return max([*dates, *([state.last_new] if state.last_new else [])], default=None)
 
 
-async def _look_up(nights: dict[str, Night], all_links: dict[str, list[Link]], config: Config, web: Web) -> set[str]:
-    """Fill in what the lists left out for jobs with a matching title. Returns the addresses of those jobs."""
+async def _look_up(nights: dict[str, Night], all_links: dict[str, list[Link]], config: Config, web: Web) -> None:
+    """Fill in what the lists left out, for the jobs that are in a section."""
     links = {link.id: link for of_list in all_links.values() for link in of_list}
-    wanted = [(links[name], job) for name, night in nights.items() for job in night.new if title_matches(job, config)]
+    wanted = [
+        (links[name], job) for name, night in nights.items() for job in night.new if section_of(job.title, config)
+    ]
 
     async def look_up(link: Link, job: Job) -> None:
         try:
@@ -206,14 +208,11 @@ async def _look_up(nights: dict[str, Night], all_links: dict[str, list[Link]], c
         await asyncio.gather(*unfinished, return_exceptions=True)
     if config.only_us:  # now that their places are known
         for night in nights.values():
-            night.new = [job for job in night.new if not (title_matches(job, config) and is_abroad(job.place))]
-    return {job.url for _, job in wanted}
+            night.new = [job for job in night.new if not (section_of(job.title, config) and is_abroad(job.place))]
 
 
-def _report(
-    name: str, links: list[Link], nights: dict[str, Night], matching: set[str], config: Config, day: date
-) -> dict:
-    """What the email of one list says."""
+def _report(name: str, links: list[Link], nights: dict[str, Night], config: Config, day: date) -> dict:
+    """What the email of one list says. The jobs go into their sections when somebody looks at it."""
     links, today = list({link.id: link for link in links}.values()), us_day(now())
     jobs, started, quiet, problems, cut, open_jobs = {}, [], [], [], [], 0
     for link in links:
@@ -227,7 +226,6 @@ def _report(
                     "title": job.title,
                     "place": job.place,
                     "posted": min(job.posted, today).isoformat() if job.posted else "",
-                    "match": job.url in matching,
                     "url": job.url,
                     "link": link.url,
                 },
@@ -250,7 +248,7 @@ def _report(
         "open_jobs": open_jobs,
         "only_us": config.only_us,
         "quiet_days": config.quiet_days,
-        "jobs": sorted(jobs.values(), key=_by_match),
+        "jobs": sorted(jobs.values(), key=_by_title),
         "started": sorted(started, key=_by_company),
         "quiet": sorted(quiet, key=lambda item: (-item["days"], *_by_company(item))),
         "problems": sorted(problems, key=_by_company),
@@ -265,8 +263,8 @@ def _by_company(item: dict) -> tuple[str]:
     return (item["company"].lower(),)
 
 
-def _by_match(job: dict) -> tuple:
-    return (not job["match"], *_by_company(job), job["title"].lower(), job["place"])
+def _by_title(job: dict) -> tuple:
+    return (*_by_company(job), job["title"].lower(), job["place"])
 
 
 def _keep_unsent(earlier: dict | None, report: dict) -> None:
@@ -279,7 +277,7 @@ def _keep_unsent(earlier: dict | None, report: dict) -> None:
         if job["url"] not in seen and numbers[job["link"]] < report["most_per_site"]:
             numbers[job["link"]] += 1
             report["jobs"].append(job)
-    report["jobs"].sort(key=_by_match)
+    report["jobs"].sort(key=_by_title)
     for part in ("started", "cut"):
         seen = {item["url"] for item in report[part]}
         report[part] += [item for item in earlier[part] if item["url"] not in seen]

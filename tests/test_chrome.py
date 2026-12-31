@@ -67,6 +67,9 @@ PAGES = {
 <script>setTimeout(() => location.replace("/frame"), 3000)</script>""",
     "/stuck": "<h2>Software Engineer</h2><script>setTimeout(() => { while (true); }, 1000)</script>",
     "/closed": "<title>Just a moment...</title><p>Verify you are human</p>",
+    "/checked": '<h1>Career opportunities</h1><iframe src="/check"></iframe>',
+    "/check": """<div role="dialog"><h2>Quick security check</h2><p>Please confirm you're human to continue.</p></div>
+<p>Create Job Alert <a href="#/">Search Jobs</a></p>""",
     "/loads": """<ul></ul><button>Load more</button><script>
   document.cookie = "visitor=7";
   const load = async (page, options) => {
@@ -155,6 +158,11 @@ def test_a_check_that_does_not_end(site, monkeypatch):
         read(f"{site}/closed")
 
 
+def test_a_list_of_jobs_behind_a_check(site):
+    with pytest.raises(SourceError, match="says no to programs"):
+        read(f"{site}/checked")
+
+
 def test_a_page_that_never_ends(site, monkeypatch):
     monkeypatch.setattr("jobradar.chrome.LONGEST", 4)
     with pytest.raises(SourceError, match="took too long in Chrome"):
@@ -236,3 +244,42 @@ def test_the_page_itself_asks_for_the_list(monkeypatch):
         raise
     finally:
         server.shutdown()
+
+
+def test_chrome_is_only_there_while_a_page_needs_it(site):
+    async def run():
+        async with Web() as web:
+
+            async def read_it():
+                jobs = await chrome.read(f"{site}/careers", web)
+                return len(jobs), web.chrome._browser is not None
+
+            return await asyncio.gather(*(read_it() for _ in range(3))), web.chrome._browser
+
+    try:
+        readings, browser = asyncio.run(run())
+    except SourceError as error:
+        if str(error) == NO_CHROME:
+            pytest.skip("there is no Chrome here")
+        raise
+    assert sorted(readings) == [(16, False), (16, True), (16, True)]  # it was closed after the last one
+    assert browser is None
+
+
+def test_a_page_that_takes_too_much_memory(site):
+    """The server then stops the part of Chrome that has this page. The next page can still be read."""
+
+    async def run():
+        async with Web() as web:
+            with pytest.raises(SourceError, match="too much memory"):
+                async with web.chrome.open(f"{site}/careers") as tab:
+                    await tab._page.close()  # this looks the same from outside
+                    await tab.press_more()
+            return await chrome.read(f"{site}/careers", web)
+
+    try:
+        assert len(asyncio.run(run())) == 16
+    except SourceError as error:
+        if str(error) == NO_CHROME:
+            pytest.skip("there is no Chrome here")
+        raise

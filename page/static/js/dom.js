@@ -25,6 +25,20 @@ export function field(label, input, hint = "") {
 
 export const note = (text) => el("p", { className: "note" }, text);
 
+/** Fill a group with buttons that show only some of a list: [[name, words, number], ...] */
+export function choices(group, kinds, chosen, choose) {
+  const hadFocus = group.contains(document.activeElement);
+  const button = ([name, words, number]) =>
+    el(
+      "button",
+      { onclick: () => choose(name), "aria-pressed": String(name === chosen) },
+      `${words} `,
+      el("span", {}, number.toLocaleString("en-US")),
+    );
+  group.replaceChildren(...kinds.map(button));
+  if (hadFocus) group.querySelector("[aria-pressed=true]")?.focus();
+}
+
 /** 1 job, 2 jobs, 1,000 jobs */
 export function count(number, thing, things = `${thing}s`) {
   return `${number.toLocaleString("en-US")} ${number === 1 ? thing : things}`;
@@ -80,4 +94,20 @@ export function form(settings, button, send, ...fields) {
     fields,
     el("div", { className: "done" }, go, said),
   );
+}
+
+/** A form with one input and "Add" next to it. `add` gets what was typed, and that comes back if it can't be added. */
+export function adder(label, input, add) {
+  const send = async () => {
+    const typed = input.value;
+    input.value = "";
+    input.focus();
+    try {
+      return await add(typed);
+    } catch (error) {
+      input.value ||= typed;
+      throw error;
+    }
+  };
+  return form({ className: "adder" }, "Add", send, field(label, input));
 }

@@ -12,7 +12,7 @@ from pathlib import Path
 from . import clock, config, files, links, lists, mailer, people, record, render
 from .collect import collect, look
 from .mailer import Mailbox, MailError
-from .match import title_matches
+from .match import section_of
 from .models import SourceError
 from .places import in_the_us
 from .reading import read_link
@@ -23,6 +23,7 @@ from .text import count
 from .web import Web
 
 SEEN = Path("check.zip")
+PATIENCE = 25 * 60  # seconds that the nightly run waits for a site that only asks for fewer requests
 ERRORS = (config.ConfigError, lists.ListError, MailError, NoReport, people.PeopleError, SourceError)
 
 
@@ -64,7 +65,7 @@ def main(arguments: list[str] | None = None) -> int:
     login.add_argument("email")
     login.add_argument("--remove", action="store_true", help="take the login away")
     command("serve", serve, "Show the website on this computer, to try it.").add_argument(
-        "--port", type=int, default=8000
+        "--port", type=int, default=7152
     )
 
     options = parser.parse_args(arguments)
@@ -105,14 +106,16 @@ def check(options: argparse.Namespace) -> int:
                     continue
                 total, here = getattr(jobs, "total", len(jobs)), in_the_us(jobs) if settings.only_us else jobs
                 newest = max((job.posted for job in here if job.posted), default=None)
-                wanted = [job for job in here if title_matches(job, settings)]
+                sections = {job.id: section_of(job.title, settings) for job in here}
+                wanted = [job for job in here if sections[job.id]]
                 print(f"  Open jobs: {total:,}" + (f", the newest {len(jobs):,} are read" if total > len(jobs) else ""))
                 if len(here) < len(jobs):
                     print(f"  Abroad:    {len(jobs) - len(here):,}, and these are left out")
                 print(f"  Newest:    {newest or 'the list shows no dates'}")
                 print(f"  Matching:  {len(wanted):,}")
                 for job in (wanted or here)[:15]:
-                    print(f"    {job.title}{' - ' + job.place if job.place else ''}")
+                    section = f"{sections[job.id]}: " if sections[job.id] else ""
+                    print(f"    {section}{job.title}{' - ' + job.place if job.place else ''}")
                 if len(wanted or here) > 15:
                     print(f"    and {len(wanted or here) - 15} more")
             if options.save:
@@ -228,13 +231,13 @@ def run_collect(options: argparse.Namespace) -> int:
             print(f"Reading {count(number, 'link')}. A hundred links take 10 minutes or more.", flush=True)
 
             async def run() -> dict[str, dict]:
-                async with Web(only_us=settings.only_us) as web:
+                async with Web(only_us=settings.only_us, patience=PATIENCE) as web:
                     reports = await collect(all_links, settings, store, day, web)
                     print(f"Read {count(number, 'link')} with {count(web.requests.total(), 'request')}.")
                     return reports
 
             for report in asyncio.run(run()).values():
-                print(f"\n{render.text(report)}")
+                print(f"\n{render.text(report, settings)}")
     if clock.now() >= clock.send_time(day):  # this is a late run, so the emails don't have to wait
         return send(argparse.Namespace(store=store, test=False))
     return 0
@@ -247,8 +250,9 @@ def preview(options: argparse.Namespace) -> int:
         print("There is no report yet. Run: ./radar collect")
         return 1
     report, page = options.store.load_report(name, nights[-1]), Path("preview.html")
-    page.write_text(render.html(report), encoding="utf-8")
-    print(f"Subject: {render.subject(report)}\nSaved the email as {page.resolve()}")
+    settings = config.load(options.store.config_file)
+    page.write_text(render.html(report, settings), encoding="utf-8")
+    print(f"Subject: {render.subject(report, settings)}\nSaved the email as {page.resolve()}")
     return 0
 
 

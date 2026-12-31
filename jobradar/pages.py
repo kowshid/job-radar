@@ -638,7 +638,8 @@ def _add_hidden_data(html: str, address: str, jobs: dict[str, Job]) -> None:
 
 _WAITING = re.compile(
     r"just a moment|one moment,? please|request is being verified|verify(?:ing)? (?:that )?you are (?:a )?human"
-    r"|checking your browser|are you a robot|enable javascript and cookies|access denied|attention required",
+    r"|checking your browser|are you a robot|enable javascript and cookies|access denied|attention required"
+    r"|confirm (?:that )?you(?:.re| are) (?:a )?human",
     re.IGNORECASE,
 )
 

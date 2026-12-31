@@ -2,6 +2,7 @@
 /data/
 
 /.venv/
+.wrangler/
 /check.zip
 /preview.html
 __pycache__/

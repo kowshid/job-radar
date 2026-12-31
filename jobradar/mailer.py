@@ -13,6 +13,7 @@ from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 
 from . import files, render
+from .config import Config
 
 MOST_SUBSCRIBERS = 5
 
@@ -25,18 +26,37 @@ def is_address(text: str) -> bool:
     return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", text))
 
 
-def checked(addresses: list[str]) -> list[str]:
-    """Subscribers from the file or from the website."""
-    addresses = list(dict.fromkeys(address.strip().lower() for address in addresses if address.strip()))
-    if wrong := [address for address in addresses if not is_address(address)]:
-        raise MailError(f"{wrong[0]} is not an email address.")
-    if len(addresses) > MOST_SUBSCRIBERS:
-        raise MailError(f"There are {len(addresses)} subscribers. There can be {MOST_SUBSCRIBERS}.")
+def subscribe(path: Path, address: str) -> list[str]:
+    """Add somebody. Returns everybody who gets the emails now."""
+    address = address.strip().lower()
+    if not is_address(address):
+        raise MailError(f"This is not an email address: {address}")
+    with files.alone(path.parent, "settings"):
+        now = files.lines(path)
+        if address in (one.lower() for one in now):
+            raise MailError(f"{address} gets the emails already.")
+        if len(now) >= MOST_SUBSCRIBERS:
+            raise MailError(f"There can be {MOST_SUBSCRIBERS} subscribers. Remove one first.")
+        return _save(path, [*now, address])
+
+
+def unsubscribe(path: Path, address: str) -> list[str]:
+    with files.alone(path.parent, "settings"):
+        return _save(path, [one for one in files.lines(path) if one.lower() != address.strip().lower()])
+
+
+def _save(path: Path, addresses: list[str]) -> list[str]:
+    files.write(path, "".join(f"{address}\n" for address in addresses))
     return addresses
 
 
 def subscribers(path: Path) -> list[str]:
-    addresses = checked(files.lines(path))
+    """Who gets the emails. The file can also be changed by hand, so this checks it."""
+    addresses = list(dict.fromkeys(address.lower() for address in files.lines(path)))
+    if wrong := [address for address in addresses if not is_address(address)]:
+        raise MailError(f"This is not an email address: {wrong[0]}")
+    if len(addresses) > MOST_SUBSCRIBERS:
+        raise MailError(f"There are {len(addresses)} subscribers. There can be {MOST_SUBSCRIBERS}.")
     if not addresses:
         raise MailError("There are no subscribers yet. Add an email address on the website, under Settings.")
     return addresses
@@ -87,11 +107,11 @@ class Mailbox:
         except (OSError, smtplib.SMTPException) as error:
             raise MailError(f"Gmail did not send it: {error}") from None
 
-    def report_message(self, report: dict, to: str) -> EmailMessage:
-        message = self._new(to, render.subject(report))
-        message.set_content(render.text(report))
-        message.add_alternative(render.html(report), subtype="html")
-        attached = render.attachment(report)
+    def report_message(self, report: dict, config: Config, to: str) -> EmailMessage:
+        message = self._new(to, render.subject(report, config))
+        message.set_content(render.text(report, config))
+        message.add_alternative(render.html(report, config), subtype="html")
+        attached = render.attachment(report, config)
         if attached:
             name, content = attached
             message.add_attachment(content.encode("utf-8-sig"), maintype="text", subtype="csv", filename=name)

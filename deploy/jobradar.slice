@@ -1,0 +1,13 @@
+[Unit]
+Description=Job Radar, all parts of it together
+
+[Slice]
+# The other programs on this server come first. Job Radar only gets the time of the CPU that nobody else wants,
+# and never more than one of its cores.
+CPUWeight=idle
+CPUQuota=100%
+IOWeight=1
+# When this is not enough, the page that Chrome is reading at that moment is given up.
+MemoryMax=1G
+MemorySwapMax=0
+TasksMax=500

@@ -32,7 +32,7 @@ class Nights:
         self.greenhouse = self.internet.add_greenhouse()
         self.greenhouse.post("startup", 1, "Designer", published="2026-12-18T10:00:00Z")
         self.lists = {"michigan": list(links)}
-        self.config = Config(titles=["devops engineer"], quiet_days=7)
+        self.config = Config({"DevOps": ["devops engineer"]}, quiet_days=7)
         self.store = Store(folder)
         self.night = 0
 
@@ -79,8 +79,7 @@ def test_new_job_on_a_later_page_is_found_once(nights):
     nights.hospital.post(501, "Nurse")
     report = nights.run()
     assert titles(report) == [("Hospital", "DevOps Engineer"), ("Hospital", "Nurse")]
-    match, other = report["jobs"]
-    assert match["match"] and not other["match"]
+    match = report["jobs"][0]
     # The list hides the day and the working mode, so these came from the job's own record.
     assert (match["posted"], match["place"]) == ("2026-12-21", "Grand Rapids, MI (hybrid)")
     assert nights.run()["jobs"] == []
@@ -280,7 +279,7 @@ def test_at_most_100_new_jobs_from_one_site(nights):
     report = nights.run()
     hospital = [job for job in report["jobs"] if job["company"] == "Hospital"]
     assert len(hospital) == 100
-    assert sum(job["match"] for job in hospital) == 5
+    assert sum(job["title"] == "DevOps Engineer" for job in hospital) == 5
     assert len([job for job in report["jobs"] if job["company"] == "Startup"]) == 1
     assert report["cut"] == [{"company": "Hospital", "url": HOSPITAL.url, "new": 135, "or_more": False}]
     assert nights.run()["jobs"] == []  # the others are not kept for the next day

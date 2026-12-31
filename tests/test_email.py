@@ -4,19 +4,22 @@ from datetime import datetime, timezone
 import pytest
 
 from jobradar import cli, files, mailer, render
+from jobradar.config import Config, changing
 from jobradar.mailer import Mailbox, MailError
 from jobradar.sending import NoReport, send_reports
 from jobradar.store import Store
 
 
-def job(company="Acme", title="DevOps Engineer", match=True, place="Remote", number=1):
+CONFIG = Config()
+
+
+def job(company="Acme", title="DevOps Engineer", place="Remote", number=1):
     url = f"https://acme.com/jobs/{number}"
     return {
         "company": company,
         "title": title,
         "place": place,
         "posted": "2026-12-29",
-        "match": match,
         "url": url,
         "link": "https://acme.com",
     }
@@ -46,25 +49,55 @@ def report(day="2026-12-29", **parts):
     [
         ({}, "Michigan: No new jobs - 29 Dec 2026"),
         ({"jobs": [job()]}, "Michigan: 1 matching job - 29 Dec 2026"),
-        ({"jobs": [job(), job(), job(match=False)]}, "Michigan: 2 matching jobs and 1 other - 29 Dec 2026"),
-        ({"jobs": [job(match=False)] * 2}, "Michigan: No matching jobs, 2 others - 29 Dec 2026"),
+        ({"jobs": [job(), job(), job(title="Nurse")]}, "Michigan: 2 matching jobs and 1 other - 29 Dec 2026"),
+        ({"jobs": [job(title="Nurse")] * 2}, "Michigan: No matching jobs, 2 others - 29 Dec 2026"),
         ({"problems": [{"company": "A", "url": "", "problem": "x"}] * 2}, "Michigan: Job check failed - 29 Dec 2026"),
     ],
 )
 def test_subject(parts, expected):
-    assert render.subject(report(**parts)) == expected
+    assert render.subject(report(**parts), CONFIG) == expected
+
+
+def test_sections_come_in_the_order_of_the_settings():
+    titles = ["Cloud Engineer", "Welder", "Data Analyst", "Software Engineer", "SRE", "Cybersecurity Analyst"]
+    some = report(jobs=[job(title=title, number=number) for number, title in enumerate(titles)])
+    words = render.text(some, CONFIG)
+    assert "Software 1, DevOps (cloud) 2, Data 1, Cyber security 1" in words
+    order = [
+        "SOFTWARE: 1",
+        "Software Engineer",
+        "DEVOPS (CLOUD): 2",
+        "Cloud Engineer",
+        "SRE",
+        "DATA: 1",
+        "Data Analyst",
+    ]
+    order += ["CYBER SECURITY: 1", "Cybersecurity Analyst", "OTHER NEW JOBS", "Acme: 1"]
+    places = [words.index(part, words.index("SOFTWARE: 1")) for part in order]
+    assert places == sorted(places)
+    assert "\nIT: " not in words  # nothing for this one
+    page = render.html(some, CONFIG)
+    headings = [heading.split("<")[0].strip() for heading in page.split('line-height:1.3">')[1:]]
+    assert headings == ["Software", "DevOps (cloud)", "Data", "Cyber security", "Other new jobs"]
+    assert "Welder" not in words + page
+
+
+def test_a_new_title_counts_for_a_report_that_is_there_already():
+    nurse = report(jobs=[job(title="Nurse")])
+    assert render.headline(nurse, CONFIG) == "No matching jobs, 1 other"
+    assert render.headline(nurse, Config({"Health": ["nurse"]})) == "1 matching job"
 
 
 def test_same_title_in_several_places_is_shown_once():
     jobs = [job(place=place, number=n) for n, place in enumerate(["Brno", "Prague", "Slovakia"])]
-    page = render.html(report(jobs=jobs))
+    page = render.html(report(jobs=jobs), CONFIG)
     assert page.count(">DevOps Engineer</a>") == 1
     assert all(place in page for place in ["Brno", "Prague", "Slovakia"])
 
 
 def test_every_section_is_in_both_versions():
     full = report(
-        jobs=[job(), job(company="Hospital", title="Nurse", match=False)],
+        jobs=[job(), job(company="Hospital", title="Nurse")],
         quiet=[{"company": "Quiet Co", "url": "https://q.com", "days": 9}],
         problems=[{"company": "Broken Co", "url": "https://b.com", "problem": "the site took too long to answer"}],
         started=[{"company": "New Co", "url": "https://n.com", "open_jobs": 12}],
@@ -73,7 +106,7 @@ def test_every_section_is_in_both_versions():
             {"company": "Huge Co", "url": "https://huge.com", "new": 100, "or_more": True},
         ],
     )
-    for version in (render.html(full), render.text(full)):
+    for version in (render.html(full, CONFIG), render.text(full, CONFIG)):
         for words in (
             "DevOps Engineer",
             "Hospital",
@@ -92,27 +125,31 @@ def test_every_section_is_in_both_versions():
 def test_text_from_sites_cannot_change_the_email():
     page = render.html(
         report(
-            jobs=[job(title='<script>alert("x")</script>')],
+            jobs=[job(title='DevOps <script>alert("x")</script>')],
             quiet=[{"company": "<b>", "url": "javascript:x", "days": 8}],
-        )
+        ),
+        CONFIG,
     )
     assert "<script>" not in page and "<b>" not in page and "javascript:" not in page
 
 
 def test_big_day_stays_small_enough_for_gmail():
-    jobs = [job(company=f"Company {n % 90}", title=f"Software Engineer number {n}", number=n) for n in range(3000)]
+    kinds = ("Software", "Cloud", "Data", "Forklift")
+    jobs = [job(f"Company {n % 90}", f"{kinds[n % 4]} Engineer number {n}", number=n) for n in range(3000)]
     quiet = [{"company": f"A company with a long name {n}", "url": "https://q.com", "days": 8} for n in range(600)]
-    page = render.html(report(jobs=sorted(jobs, key=lambda item: item["company"]), quiet=quiet))
+    page = render.html(report(jobs=sorted(jobs, key=lambda item: item["company"]), quiet=quiet), CONFIG)
     assert len(page.encode()) < render.GMAIL_CUTS_AT
-    assert "more are in the attached file" in page
+    assert page.count("more are in the attached file") == 3  # every section shows some of its jobs
 
 
 def test_attachment_has_every_new_job_and_no_formulas():
-    name, content = render.attachment(report(jobs=[job(), job(title="=HYPERLINK(1)", match=False)]))
+    name, content = render.attachment(report(jobs=[job(), job(title="=HYPERLINK(1)")]), CONFIG)
     assert name == "new-jobs-michigan-2026-12-29.csv"
-    assert len(content.splitlines()) == 3
-    assert "'=HYPERLINK" in content
-    assert render.attachment(report()) is None
+    head, first, second = content.splitlines()
+    assert head == "section,company,title,place,posted,link"
+    assert first == "DevOps (cloud),Acme,DevOps Engineer,Remote,2026-12-29,https://acme.com/jobs/1"
+    assert second.startswith(",Acme,'=HYPERLINK(1),")
+    assert render.attachment(report(), CONFIG) is None
 
 
 class FakeGmail:
@@ -240,15 +277,38 @@ def test_wrong_password_is_explained(store, gmail):
         send(store, 2026, 12, 30, 6, 1)
 
 
+def test_the_email_uses_the_settings(store, gmail):
+    with changing(store.config_file) as settings:
+        settings.sections = {"Health": ["nurse"]}
+    store.save_report("michigan", report(jobs=[job(), job(title="Nurse")]))
+    send(store, 2026, 12, 30, 6, 1)
+    assert gmail.sent[0]["Subject"] == "Michigan: 1 matching job and 1 other - 29 Dec 2026"
+    assert "HEALTH: 1" in gmail.sent[0].get_body(("plain",)).get_content()
+
+
 def test_subscribers(store):
     assert mailer.subscribers(store.subscribers_file) == SUBSCRIBERS
+
+
+def test_adding_and_removing_subscribers(store):
+    path = store.subscribers_file
+    assert mailer.subscribe(path, " New@Example.com ")[-1] == "new@example.com"
+    for wrong, message in (("nobody", "not an email address: nobody"), ("ME@example.com", "gets the emails already")):
+        with pytest.raises(MailError, match=message):
+            mailer.subscribe(path, wrong)
+    mailer.subscribe(path, "four@example.com")
+    mailer.subscribe(path, "five@example.com")
+    with pytest.raises(MailError, match="There can be 5 subscribers. Remove one first."):
+        mailer.subscribe(path, "six@example.com")
+    assert mailer.unsubscribe(path, "me@example.com")[0] == "friend@example.org"
+    assert mailer.subscribers(path) == ["friend@example.org", "new@example.com", "four@example.com", "five@example.com"]
 
 
 @pytest.mark.parametrize(
     "text, message",
     [
         ("", "There are no subscribers yet"),
-        ("me@example.com\nfriend.example.org", "friend.example.org is not an email address"),
+        ("me@example.com\nfriend.example.org", "not an email address: friend.example.org"),
         ("\n".join(f"friend{number}@example.org" for number in range(6)), "There are 6 subscribers. There can be 5"),
     ],
 )
