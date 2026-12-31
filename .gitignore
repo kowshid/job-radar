@@ -1,12 +1,18 @@
+# Your own files. They only exist on the server.
+/data/
+
+/.venv/
+/check.zip
+/preview.html
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 .DS_Store
 .idea/
+.vscode/
+
+# Left over on your computer from the first version, which ran on GitHub
+/timer/
+/site/
+/my-links.txt
 .env
-preview.html
-check.zip
-site/
-my-links.txt
-timer/node_modules/
-timer/.wrangler/
-timer/.dev.vars

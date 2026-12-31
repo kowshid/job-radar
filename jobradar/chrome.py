@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import sys
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -29,7 +30,9 @@ CHROMES = (
     {"chromium_sandbox": True},  # the one from `python -m playwright install chromium`
     {"channel": "chrome", "chromium_sandbox": False},  # some servers can't use Chrome's sandbox
 )
+NOT_THERE = re.compile(r"is not found at|Executable doesn't exist")
 NO_CHROME = "this page needs Google Chrome, and it is not on this computer"
+NOT_STARTED = "this page needs Google Chrome, and it did not start"
 
 # Asks for the newest jobs first, on sites that let people choose.
 SORT = """() => {
@@ -127,15 +130,21 @@ class Chrome:
             if self._browser and self._browser.is_connected():
                 return self._browser
             self._playwright = self._playwright or await async_playwright().start()
+            problem = ""
             for options in CHROMES:
                 if not options["chromium_sandbox"] and not (os.environ.get("CI") or os.geteuid() == 0):
                     continue
-                with suppress(Error):
+                try:
                     self._browser = await self._playwright.chromium.launch(
                         args=["--blink-settings=imagesEnabled=false"], **options
                     )
                     return self._browser
-            raise SourceError(NO_CHROME)
+                except Error as error:
+                    if not NOT_THERE.search(error.message):
+                        problem = problem or error.message
+            if problem:
+                print(problem, file=sys.stderr)
+            raise SourceError(NOT_STARTED if problem else NO_CHROME)
 
     @asynccontextmanager
     async def open(self, address: str, answers: list | None = None) -> AsyncIterator[Tab]:
@@ -248,3 +257,19 @@ class Tab:
                 return
             size = now
             await self._page.wait_for_timeout(700)
+
+
+async def _try_it(address: str) -> None:
+    chrome = Chrome()
+    try:
+        async with chrome.open(address):
+            print("Chrome works.")
+    finally:
+        await chrome.close()
+
+
+if __name__ == "__main__":  # deploy/install.sh uses this
+    try:
+        asyncio.run(_try_it(*sys.argv[1:] or ["https://example.com"]))
+    except SourceError as problem:
+        sys.exit(str(problem))

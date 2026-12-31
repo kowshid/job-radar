@@ -9,7 +9,7 @@ from datetime import date
 from html import escape
 from itertools import groupby
 
-from .text import count
+from .text import count, slug
 
 GMAIL_CUTS_AT = 95_000  # Gmail hides the end of emails above 102 KB
 MOST_MATCHES = 150
@@ -20,7 +20,7 @@ INK, SOFT, LINE, BLUE = "#1f2328", "#59636e", "#d1d9e0", "#0b57d0"
 
 
 def subject(report: dict) -> str:
-    return f"{headline(report)} - {_short(report['day'], year=True)}"
+    return f"{report['list']}: {headline(report)} - {_short(report['day'], year=True)}"
 
 
 def headline(report: dict) -> str:
@@ -46,7 +46,7 @@ def attachment(report: dict) -> tuple[str, str] | None:
     for job in report["jobs"]:
         row = [job["company"], job["title"], job["place"], job["posted"], "yes" if job["match"] else "", job["url"]]
         writer.writerow([_harmless(cell) for cell in row])
-    return f"new-jobs-{report['day']}.csv", file.getvalue()
+    return f"new-jobs-{slug(report['list'])}-{report['day']}.csv", file.getvalue()
 
 
 def _harmless(cell: str) -> str:
@@ -59,7 +59,7 @@ def _harmless(cell: str) -> str:
 
 def text(report: dict) -> str:
     matching, others = _split(report)
-    lines = [_long(report["day"]) + " (UTC)", headline(report), ""]
+    lines = [_when(report), headline(report), ""]
 
     if matching:
         lines += ["MATCHING JOBS", ""]
@@ -145,7 +145,7 @@ def _page(report: dict, most: int) -> str:
 </head>
 <body style="margin:0;padding:24px 16px;background:#ffffff;color:{INK};font:16px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif">
 <div style="max-width:640px;margin:0 auto">
-<p style="margin:0;font-size:14px;color:{SOFT}">{_long(report["day"])} (UTC)</p>
+<p style="margin:0;font-size:14px;color:{SOFT}">{escape(_when(report))}</p>
 <h1 style="margin:4px 0 0;font-size:24px;line-height:1.25">{escape(headline(report))}</h1>
 {chr(10).join(body)}
 <p style="margin:40px 0 0;padding-top:16px;border-top:1px solid {LINE};font-size:14px;color:{SOFT}">{escape(_footer(report))}</p>
@@ -249,8 +249,13 @@ def _footer(report: dict) -> str:
     read = report["links"] - len(report["problems"])
     return (
         f"Read {read:,} of {count(report['links'], 'link')} and {count(report['open_jobs'], 'open job')} "
-        f"on {_short(report['day'], year=True)}. To stop getting this email, reply and ask."
+        f"on {_short(report['day'], year=True)}. {'Jobs in other countries are left out. ' if report['only_us'] else ''}"
+        "To stop getting this email, reply and ask."
     )
+
+
+def _when(report: dict) -> str:
+    return f"{report['list']}, {_long(report['day'])}"
 
 
 def _days(number: int) -> str:

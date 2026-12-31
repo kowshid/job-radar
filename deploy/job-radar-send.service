@@ -1,0 +1,17 @@
+[Unit]
+Description=Job Radar sends the emails
+# If the career pages are still being read, this waits for the end.
+After=network-online.target job-radar-collect.service
+Wants=network-online.target
+StartLimitIntervalSec=12h
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@FOLDER@
+ExecStart=@FOLDER@/.venv/bin/python -m jobradar send
+TimeoutStartSec=90min
+# When Gmail has a problem, this tries again. Nobody gets an email twice.
+Restart=on-failure
+RestartSec=15min

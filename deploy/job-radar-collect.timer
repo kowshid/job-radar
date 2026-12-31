@@ -1,0 +1,11 @@
+[Unit]
+Description=Job Radar reads all career pages
+
+[Timer]
+OnCalendar=*-*-* @READ@ UTC
+AccuracySec=1s
+# After a time without power, it catches up as soon as the server is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

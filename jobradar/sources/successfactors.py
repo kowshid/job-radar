@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 from selectolax.lexbor import LexborHTMLParser
 
 from ..models import Job, Newest, SourceError
+from ..places import in_the_us
 from ..text import clean, written_day
 from ..web import Web
 
@@ -42,6 +44,16 @@ async def _page(board: str, start: int, web: Web) -> tuple[LexborHTMLParser, str
 
 
 async def read(board: str, web: Web) -> list[Job]:
+    jobs = await _read(board, web)
+    if web.only_us and isinstance(jobs, Newest) and board.endswith("/search/"):  # nobody picked a place yet
+        with suppress(SourceError):
+            here = await _read(f"{board}?locationsearch=US", web)
+            if here and len(in_the_us(here)) == len(here):
+                return here
+    return jobs
+
+
+async def _read(board: str, web: Web) -> list[Job]:
     jobs: dict[str, Job] = {}
     total = 0
     for start in range(0, MOST, PAGE):

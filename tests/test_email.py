@@ -1,9 +1,9 @@
 import smtplib
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
-from jobradar import cli, mailer, render
+from jobradar import cli, files, mailer, render
 from jobradar.mailer import Mailbox, MailError
 from jobradar.sending import NoReport, send_reports
 from jobradar.store import Store
@@ -24,6 +24,8 @@ def job(company="Acme", title="DevOps Engineer", match=True, place="Remote", num
 
 def report(day="2026-12-29", **parts):
     empty = {
+        "list": "Michigan",
+        "only_us": True,
         "links": 2,
         "open_jobs": 2215,
         "quiet_days": 7,
@@ -42,11 +44,11 @@ def report(day="2026-12-29", **parts):
 @pytest.mark.parametrize(
     "parts, expected",
     [
-        ({}, "No new jobs - 29 Dec 2026"),
-        ({"jobs": [job()]}, "1 matching job - 29 Dec 2026"),
-        ({"jobs": [job(), job(), job(match=False)]}, "2 matching jobs and 1 other - 29 Dec 2026"),
-        ({"jobs": [job(match=False)] * 2}, "No matching jobs, 2 others - 29 Dec 2026"),
-        ({"problems": [{"company": "A", "url": "", "problem": "x"}] * 2}, "Job check failed - 29 Dec 2026"),
+        ({}, "Michigan: No new jobs - 29 Dec 2026"),
+        ({"jobs": [job()]}, "Michigan: 1 matching job - 29 Dec 2026"),
+        ({"jobs": [job(), job(), job(match=False)]}, "Michigan: 2 matching jobs and 1 other - 29 Dec 2026"),
+        ({"jobs": [job(match=False)] * 2}, "Michigan: No matching jobs, 2 others - 29 Dec 2026"),
+        ({"problems": [{"company": "A", "url": "", "problem": "x"}] * 2}, "Michigan: Job check failed - 29 Dec 2026"),
     ],
 )
 def test_subject(parts, expected):
@@ -107,7 +109,7 @@ def test_big_day_stays_small_enough_for_gmail():
 
 def test_attachment_has_every_new_job_and_no_formulas():
     name, content = render.attachment(report(jobs=[job(), job(title="=HYPERLINK(1)", match=False)]))
-    assert name == "new-jobs-2026-12-29.csv"
+    assert name == "new-jobs-michigan-2026-12-29.csv"
     assert len(content.splitlines()) == 3
     assert "'=HYPERLINK" in content
     assert render.attachment(report()) is None
@@ -144,42 +146,46 @@ class FakeGmail:
 def gmail(monkeypatch):
     gmail = type("Gmail", (FakeGmail,), {"sent": [], "refuses": set()})
     monkeypatch.setattr(mailer.smtplib, "SMTP", gmail)
-    monkeypatch.setenv("GMAIL_ADDRESS", "me@example.com")
-    monkeypatch.setenv("GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")
     return gmail
 
 
 SUBSCRIBERS = ["me@example.com", "friend@example.org"]
 
 
-class Clock:
-    """A clock that jumps ahead when the program sleeps."""
-
-    def __init__(self, *parts):
-        self.time = datetime(*parts, tzinfo=timezone.utc)
-        self.slept = 0
-
-    def now(self):
-        return self.time
-
-    def sleep(self, seconds):
-        self.slept += seconds
-        self.time += timedelta(seconds=seconds)
+@pytest.fixture
+def store(tmp_path):
+    store = Store(tmp_path)
+    for name in ("dc", "michigan"):
+        files.write(store.lists_folder / f"{name}.txt", "")
+    files.write(store.private / "gmail.txt", "me@example.com\nabcd efgh ijkl mnop\n", private=True)
+    files.write(store.subscribers_file, "# the two of us\nMe@example.com\nfriend@example.org\n")
+    return store
 
 
-def send(store, clock, subscribers=SUBSCRIBERS):
-    return send_reports(store, subscribers, Mailbox.from_environment, clock.now, clock.sleep)
+def send(store, *moment, subscribers=SUBSCRIBERS):
+    now = datetime(*moment, tzinfo=timezone.utc)
+    return send_reports(store, subscribers, lambda: Mailbox.from_file(store.private / "gmail.txt"), lambda: now)
 
 
-def test_waits_for_midnight_and_sends_one_email_each(tmp_path, gmail):
-    store, clock = Store(tmp_path), Clock(2026, 12, 29, 23, 57, 30)
-    store.save_report(report(jobs=[job()]))
-    assert send(store, clock) == ["Sent the report for 2026-12-29 to 2 subscribers."]
-    assert clock.slept == 150
-    assert [message["To"] for message in gmail.sent] == ["me@example.com", "friend@example.org"]
-    message = gmail.sent[0]
+def sent(gmail):
+    return [(message["To"].split("@")[0], message["Subject"]) for message in gmail.sent]
+
+
+def test_one_email_for_each_list_and_each_person(store, gmail):
+    store.save_report("michigan", report(jobs=[job()]))
+    store.save_report("dc", report(list="DC"))
+    assert send(store, 2026, 12, 30, 6, 0, 1) == [
+        "Sent DC for 2026-12-29 to 2 subscribers.",
+        "Sent Michigan for 2026-12-29 to 2 subscribers.",
+    ]
+    assert sent(gmail) == [
+        ("me", "DC: No new jobs - 29 Dec 2026"),
+        ("friend", "DC: No new jobs - 29 Dec 2026"),
+        ("me", "Michigan: 1 matching job - 29 Dec 2026"),
+        ("friend", "Michigan: 1 matching job - 29 Dec 2026"),
+    ]
+    message = gmail.sent[2]
     assert message["From"] == "Job Radar <me@example.com>"
-    assert message["Subject"] == "1 matching job - 29 Dec 2026"
     assert [part.get_content_type() for part in message.walk()] == [
         "multipart/mixed",
         "multipart/alternative",
@@ -187,110 +193,88 @@ def test_waits_for_midnight_and_sends_one_email_each(tmp_path, gmail):
         "text/html",
         "text/csv",
     ]
+    assert send(store, 2026, 12, 30, 6, 12) == ["The emails for 2026-12-29 were already sent."]
+    assert len(gmail.sent) == 4
 
 
-def test_backup_run_does_not_send_again(tmp_path, gmail):
-    store = Store(tmp_path)
-    store.save_report(report())
-    send(store, Clock(2026, 12, 29, 23, 58))
-    assert send(store, Clock(2026, 12, 30, 0, 12)) == ["The report for 2026-12-29 was already sent."]
-    assert len(gmail.sent) == 2
-
-
-def test_trying_again_skips_people_who_got_it(tmp_path, gmail):
-    store, clock = Store(tmp_path), Clock(2026, 12, 30, 0, 1)
-    store.save_report(report())
+def test_trying_again_skips_people_who_got_it(store, gmail):
+    store.save_report("michigan", report())
     gmail.refuses.add("me@example.com")
-    with pytest.raises(MailError, match="Subscriber 1: Gmail did not send it: .*No such user") as error:
-        send(store, clock)
-    assert "@" not in str(error.value)
+    with pytest.raises(MailError, match="Michigan to me@example.com: Gmail did not send it: .*No such user"):
+        send(store, 2026, 12, 30, 6, 1)
     gmail.refuses.clear()
-    send(store, clock)
+    send(store, 2026, 12, 30, 6, 2)
     assert [message["To"] for message in gmail.sent] == ["friend@example.org", "me@example.com"]
 
 
-def test_missed_night_is_sent_the_next_night(tmp_path, gmail):
-    store = Store(tmp_path)
-    store.save_report(report("2026-12-28"))
-    store.save_report(report("2026-12-29"))
-    send(store, Clock(2026, 12, 29, 23, 59, 59))
+def test_missed_night_is_sent_the_next_night(store, gmail):
+    for day in ("2026-12-25", "2026-12-28", "2026-12-29"):
+        store.save_report("michigan", report(day))
+    send(store, 2026, 12, 30, 6, 0)
     assert [message["Subject"][-11:] for message in gmail.sent[::2]] == ["28 Dec 2026", "29 Dec 2026"]
 
 
-def test_new_subscriber_does_not_get_old_emails(tmp_path, gmail):
-    store = Store(tmp_path)
-    store.save_report(report())
-    send(store, Clock(2026, 12, 30, 0, 1), ["me@example.com"])
-    send(store, Clock(2026, 12, 30, 1, 0))
+def test_new_subscriber_does_not_get_old_emails(store, gmail):
+    store.save_report("michigan", report())
+    send(store, 2026, 12, 30, 6, 1, subscribers=["me@example.com"])
+    send(store, 2026, 12, 30, 7, 0)
     assert len(gmail.sent) == 1
 
 
-def test_not_sent_before_its_time(tmp_path, gmail):
-    store = Store(tmp_path)
-    store.save_report(report())
-    assert send(store, Clock(2026, 12, 29, 22, 30)) == ["The report for 2026-12-29 is not due before 00:00 UTC."]
+def test_not_sent_before_its_time(store, gmail):
+    store.save_report("michigan", report())
+    assert send(store, 2026, 12, 30, 5, 59) == ["The email for 2026-12-29 is not due before 06:00 UTC."]
     assert gmail.sent == []
 
 
-def test_missing_report_is_an_error(tmp_path, gmail):
+def test_missing_report_is_an_error(store, gmail):
+    store.save_report("michigan", report("2026-12-28"))
     with pytest.raises(NoReport, match="no report for 2026-12-29"):
-        send(Store(tmp_path), Clock(2026, 12, 30, 0, 12))
+        send(store, 2026, 12, 30, 6, 12)
 
 
-def test_wrong_password_is_explained(tmp_path, gmail):
-    store = Store(tmp_path)
-    store.save_report(report())
+def test_wrong_password_is_explained(store, gmail):
+    store.save_report("michigan", report())
     gmail.wrong_password = True
     with pytest.raises(MailError, match="Make a new app password"):
-        send(store, Clock(2026, 12, 30, 0, 1))
+        send(store, 2026, 12, 30, 6, 1)
 
 
-def test_saved_reports_have_no_addresses(tmp_path, gmail):
-    """The repo is public, so what is saved in it may only say how many people got the email."""
-    store = Store(tmp_path)
-    store.save_report(report(jobs=[job()]))
-    send(store, Clock(2026, 12, 30, 0, 1))
-    (saved,) = store.reports_folder.iterdir()
-    assert "@" not in saved.read_text()
-    assert list(store.reports()[0]["sent"]) == ["1", "2"]
+def test_subscribers(store):
+    assert mailer.subscribers(store.subscribers_file) == SUBSCRIBERS
 
 
 @pytest.mark.parametrize(
-    "secret, addresses",
+    "text, message",
     [
-        ("me@example.com", ["me@example.com"]),
-        ("me@example.com, friend@example.org", ["me@example.com", "friend@example.org"]),
-        (" me@example.com;friend@example.org\nme@example.com,\n", ["me@example.com", "friend@example.org"]),
+        ("", "There are no subscribers yet"),
+        ("me@example.com\nfriend.example.org", "friend.example.org is not an email address"),
+        ("\n".join(f"friend{number}@example.org" for number in range(6)), "There are 6 subscribers. There can be 5"),
     ],
 )
-def test_subscribers(monkeypatch, secret, addresses):
-    monkeypatch.setenv("SUBSCRIBERS", secret)
-    assert mailer.subscribers() == addresses
+def test_wrong_subscribers_are_explained(store, text, message):
+    files.write(store.subscribers_file, text)
+    with pytest.raises(MailError, match=message):
+        mailer.subscribers(store.subscribers_file)
 
 
-@pytest.mark.parametrize(
-    "secret, message",
-    [
-        ("", "is not set"),
-        (" , ", "is not set"),
-        ("me@example.com, friend.example.org", "Number 2 in SUBSCRIBERS"),
-        (", ".join(f"friend{number}@example.org" for number in range(6)), "has 6 addresses. It can have 5"),
-    ],
-)
-def test_wrong_subscribers_are_explained_without_showing_them(monkeypatch, secret, message):
-    monkeypatch.setenv("SUBSCRIBERS", secret)
-    with pytest.raises(MailError, match=message) as error:
-        mailer.subscribers()
-    assert "example" not in str(error.value)
-
-
-def test_github_hides_the_addresses_before_anything_else(monkeypatch, capsys, gmail):
-    monkeypatch.setenv("SUBSCRIBERS", ", ".join(SUBSCRIBERS))
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+def test_the_send_command(store, gmail, monkeypatch, capsys):
+    monkeypatch.setenv("JOBRADAR_DATA", str(store.folder))
     assert cli.main(["send", "--test"]) == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "::add-mask::me@example.com",
-        "::add-mask::friend@example.org",
-        "Sent a test email to 2 subscribers.",
-    ]
+    assert capsys.readouterr().out == "Sent a test email to 2 subscribers.\n"
     assert [message["To"] for message in gmail.sent] == SUBSCRIBERS
+
+
+def test_the_gmail_command(tmp_path, gmail, monkeypatch, capsys):
+    """The account is only saved when it works, and nobody else on the server can read it."""
+    monkeypatch.setenv("JOBRADAR_DATA", str(tmp_path))
+    monkeypatch.setattr("builtins.input", lambda question: " me@example.com ")
+    monkeypatch.setattr(cli, "getpass", lambda question: "abcd efgh ijkl mnop")
+    gmail.wrong_password = True
+    assert cli.main(["gmail"]) == 1
+    assert not (tmp_path / "private/gmail.txt").exists()
+    gmail.wrong_password = False
+    assert cli.main(["gmail"]) == 0
+    assert [message["To"] for message in gmail.sent] == ["me@example.com"]
+    assert (tmp_path / "private/gmail.txt").stat().st_mode & 0o777 == 0o600
+    assert Mailbox.from_file(tmp_path / "private/gmail.txt").address == "me@example.com"

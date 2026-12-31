@@ -30,8 +30,11 @@ class Workday:
         kind="Regular",
         words="Posted 30+ Days Ago",
         day="2026-11-01",
+        listed="",
     ):
-        self.jobs.append({"id": f"R{number}", "title": title, "place": place, "kind": kind, "words": words, "day": day})
+        """`listed` is what the list says instead of the place, such as "2 Locations"."""
+        job = {"id": f"R{number}", "title": title, "place": place, "kind": kind, "words": words, "day": day}
+        self.jobs.append(job | {"listed": listed or place})
 
     def __call__(self, request):
         if self.broken:
@@ -50,7 +53,7 @@ class Workday:
                     {
                         "title": job["title"],
                         "externalPath": f"/job/{job['place'].replace(', ', '-').replace(' ', '-')}/{job['title'].replace(' ', '-')}_{job['id']}",
-                        "locationsText": job["place"],
+                        "locationsText": job["listed"],
                         "bulletFields": [job["id"]],
                         **({"postedOn": job["words"]} if self.dates else {}),
                     }

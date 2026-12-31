@@ -1,7 +1,7 @@
 import pytest
 
-from jobradar.config import Config, ConfigError, load
-from jobradar.match import place_matches, title_matches
+from jobradar.config import Config, ConfigError, load, save
+from jobradar.match import title_matches
 from jobradar.models import Job
 
 CONFIG = Config(titles=["software engineer", "back end engineer", "devops", "sre"], not_titles=["intern"])
@@ -24,57 +24,35 @@ def test_titles(title, expected):
     assert title_matches(Job("1", title, ""), CONFIG) is expected
 
 
-@pytest.mark.parametrize(
-    "place, expected",
-    [("Grand Rapids, MI", True), ("United States - Remote", True), ("Miami, FL", False), ("", True)],
-)
-def test_places(place, expected):
-    assert place_matches(Job("1", "", "", place), Config(places=["mi", "remote"])) is expected
+def test_without_a_file_everything_has_a_good_start(tmp_path):
+    config = load(tmp_path / "config.yml")
+    assert "site reliability" in config.titles
+    assert (config.only_us, config.quiet_days, config.most_per_site) == (True, 15, 100)
 
 
-@pytest.mark.parametrize(
-    "place, expected",
-    [
-        ("Atlanta, GA, US", True),
-        ("Pennington, NJ", True),
-        ("Austin, TX, United States", True),
-        ("New York, NY, US +1 more", True),
-        ("Buffalo, New York", True),
-        ("Remote", True),
-        ("", True),
-        ("Hyderabad, Telangana, India", False),
-        ("Oslo, NO", False),
-        ("Prague, Czech Republic", False),
-        ("Remote - Mexico", False),
-    ],
-)
-def test_all_places_in_the_us(place, expected):
-    assert place_matches(Job("1", "", "", place), Config(places=["USA"])) is expected
-
-
-def test_the_delivered_config_is_valid():
-    from pathlib import Path
-
-    config = load(Path(__file__).parent.parent / "config.yml")
-    assert "devops" in config.titles
-    assert config.quiet_days == 7
-
-
-def write(tmp_path, text):
+def test_settings_survive_a_round_trip(tmp_path):
     path = tmp_path / "config.yml"
-    path.write_text(text)
-    return path
+    config = Config(["sre", "c++: developer", "#1 engineer"], ["intern"], False, 9, 50)
+    save(path, config)
+    assert load(path) == config
+    save(path, Config([], []))
+    assert load(path) == Config([], [])
+    assert "Capitals, hyphens and slashes don't matter" in path.read_text()  # what the settings mean stays in the file
 
 
 @pytest.mark.parametrize(
     "text, message",
     [
-        ("subscribers: [me@example.com]", "secret SUBSCRIBERS"),  # everybody can read config.yml
-        ("quiet_days: soon", "whole number"),
+        ("quiet_days: soon", "quiet_days should be a whole number"),
+        ("most_per_site: 0", "most_per_site should be a whole number"),
+        ("only_us: maybe", "true or false"),
         ("titles: [devops]", "include"),
         ("a: [", "not valid YAML"),
+        ("just words", "should start with names"),
     ],
 )
 def test_mistakes_are_explained(tmp_path, text, message):
+    path = tmp_path / "config.yml"
+    path.write_text(text)
     with pytest.raises(ConfigError, match=message):
-        load(write(tmp_path, text))
+        load(path)

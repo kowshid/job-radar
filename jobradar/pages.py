@@ -23,6 +23,7 @@ from selectolax.lexbor import LexborHTMLParser
 
 from .hidden import hidden_jobs
 from .models import Job
+from .places import names_a_place_abroad
 from .text import clean, slug, written_day
 from .titles import MODE, PLACE, can_be_title, is_title, split_title
 
@@ -576,6 +577,8 @@ def _place(texts: list[str]) -> str:
         if len(text) <= 120 and (place := PLACE.search(text)):
             mode = MODE.search(text)
             return place[0] + (f" ({mode[0].lower()})" if mode else "")
+    if abroad := next((text for text in texts if names_a_place_abroad(text)), ""):
+        return abroad
     return next((text for text in texts if len(text) <= 30 and MODE.search(text)), "")
 
 

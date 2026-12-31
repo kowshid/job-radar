@@ -1,0 +1,11 @@
+[Unit]
+Description=Job Radar reads all career pages
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@FOLDER@
+ExecStart=@FOLDER@/.venv/bin/python -m jobradar collect
+TimeoutStartSec=90min

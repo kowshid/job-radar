@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs a command of Job Radar, for example: ./radar user you@example.com
+cd "$(dirname "$0")" || exit 1
+[ -x .venv/bin/python ] && exec .venv/bin/python -m jobradar "$@"
+exec python -m jobradar "$@"

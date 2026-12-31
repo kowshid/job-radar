@@ -1,24 +1,26 @@
 """Plays several nights in a row and checks what each email would say."""
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+import threading
+from dataclasses import replace
+from datetime import date, datetime, time, timedelta, timezone
 
 import httpx
 import pytest
 
 from fake_sites import Internet
-from jobradar import clock
-from jobradar.collect import collect
+from jobradar import cli, clock
+from jobradar.collect import collect, look
 from jobradar.config import Config
-from jobradar.links import Link
+from jobradar.links import Link, load
 from jobradar.store import Store
 
 DAY = date(2026, 12, 20)
-HOSPITAL = Link(
-    "Hospital", "https://acme.wd5.myworkdayjobs.com/Careers", "workday", "acme.wd5.myworkdayjobs.com/Careers", ""
-)
-STARTUP = Link("Startup", "https://www.startup.com/jobs", "greenhouse", "startup", "")
-CUSTOM = Link("Custom", "https://custom.com/careers", "unknown", "", "")
+BOARD = "acme.wd5.myworkdayjobs.com/Careers"
+HOSPITAL = Link(f"https://{BOARD}", "Hospital", "workday", BOARD)
+STARTUP = Link("https://www.startup.com/jobs", "Startup", "greenhouse", "startup")
+CUSTOM = Link("https://custom.com/careers", "Custom")
+CARS = Link("https://cars.com/en/jobs", "Cars", "page")
 
 
 class Nights:
@@ -29,20 +31,25 @@ class Nights:
             self.hospital.post(number)
         self.greenhouse = self.internet.add_greenhouse()
         self.greenhouse.post("startup", 1, "Designer", published="2026-12-18T10:00:00Z")
-        self.links = list(links)
-        self.config = Config(titles=["devops engineer"])
+        self.lists = {"michigan": list(links)}
+        self.config = Config(titles=["devops engineer"], quiet_days=7)
         self.store = Store(folder)
         self.night = 0
 
-    def run(self, **options):
+    def run_all(self, **options):
+        """One night. Returns the reports of all lists."""
         day = DAY + timedelta(days=self.night)
         self.night += 1
+        lists = {name: [replace(link) for link in links] for name, links in self.lists.items()}
 
         async def one_night():
             async with self.internet.web() as web:
-                return await collect(self.links, self.config, self.store, day, web, **options)
+                return await collect(lists, self.config, self.store, day, web, **options)
 
         return asyncio.run(one_night())
+
+    def run(self, **options):
+        return self.run_all(**options)["michigan"]
 
 
 @pytest.fixture
@@ -129,7 +136,7 @@ def test_job_that_comes_back_is_not_new(nights):
 
 
 def test_job_behind_two_links_is_shown_once(tmp_path):
-    ticked = Link("Hospital IT", HOSPITAL.url + "?q=devops", "workday", HOSPITAL.board + "?q=devops", "")
+    ticked = Link(f"{HOSPITAL.url}?q=devops", "Hospital IT", "workday", f"{BOARD}?q=devops")
     nights = Nights(tmp_path, links=[HOSPITAL, ticked])
     nights.run()
     nights.hospital.post(500, "DevOps Engineer")
@@ -146,14 +153,76 @@ def test_a_link_that_could_not_be_read_is_tried_again(tmp_path):
     report = nights.run()
     assert report["problems"] == []
     assert report["started"] == [{"company": "Custom", "url": CUSTOM.url, "open_jobs": 2}]
+    (known,) = [link for link in load(nights.store.links_file).values() if link.company == "Custom"]
+    assert known.system == "page"  # so the next night starts with the right reader
 
 
 def test_removed_link_is_forgotten(nights):
+    nights.lists["dc"] = [HOSPITAL]
     nights.run()
-    nights.links = [STARTUP]
+    nights.lists = {"michigan": [STARTUP]}
     nights.run()
     assert [path.name for path in nights.store.jobs_folder.iterdir()] == ["greenhouse-startup.tsv"]
+    assert [path.name for path in nights.store.reports_folder.iterdir()] == ["michigan"]
     assert list(nights.store.load_status()) == [STARTUP.id]
+    assert [link.company for link in load(nights.store.links_file).values()] == ["Startup"]
+
+
+def test_every_list_gets_its_own_report(nights):
+    """A company on two lists is read once. It can have another name on each."""
+    nights.lists["dc"] = [replace(HOSPITAL, company="Clinic")]
+    nights.lists["empty"] = []
+    nights.run_all()
+    asked = nights.internet.requests["acme.wd5.myworkdayjobs.com"]
+    nights.hospital.post(500, "DevOps Engineer")
+    nights.greenhouse.post("startup", 2, "Editor")
+    reports = nights.run_all()
+    assert {name: titles(report) for name, report in reports.items()} == {
+        "michigan": [("Hospital", "DevOps Engineer"), ("Startup", "Editor")],
+        "dc": [("Clinic", "DevOps Engineer")],
+    }
+    assert (reports["dc"]["list"], reports["dc"]["links"], reports["dc"]["open_jobs"]) == ("DC", 1, 31)
+    # Two pages of the list, and the new job's own page
+    assert nights.internet.requests["acme.wd5.myworkdayjobs.com"] == asked + 3
+    assert nights.store.load_report("dc", "2026-12-21")["jobs"] == reports["dc"]["jobs"]
+
+
+def test_only_jobs_in_the_us(nights):
+    nights.run()
+    for number, place in enumerate(["Pune, India", "Austin, TX", "", "Remote - Germany", "Remote"], 2):
+        nights.greenhouse.post("startup", number, "DevOps Engineer", place=place)
+    report = nights.run()
+    assert sorted(job["place"] for job in report["jobs"]) == ["", "Austin, TX", "Remote"]
+    assert report["open_jobs"] == 30 + 4
+    nights.config.only_us = False
+    assert nights.run()["open_jobs"] == 30 + 6
+
+
+def test_a_job_whose_own_page_says_it_is_abroad(nights):
+    """The hospital's list does not show the places, and the job's own record does."""
+    nights.run()
+    nights.hospital.post(500, "DevOps Engineer", place="Pune, India", listed="2 Locations")
+    nights.hospital.post(501, "DevOps Engineer", listed="2 Locations")
+    assert [job["url"][-3:] for job in nights.run()["jobs"]] == ["501"]
+
+
+def test_a_company_is_read_right_after_it_was_added(nights):
+    told = []
+
+    async def run():
+        async with nights.internet.web() as web:
+            links = {"michigan": [replace(HOSPITAL), replace(CUSTOM)]}
+            await look(links, nights.config, nights.store, web, lambda link, state: told.append(link.name))
+            await look(links, nights.config, nights.store, web, lambda link, state: told.append("again"))
+
+    asyncio.run(run())
+    assert sorted(told) == ["Custom", "Hospital"]
+    status = nights.store.load_status()
+    assert (status[HOSPITAL.id].open_jobs, status[HOSPITAL.id].last_ok) == (30, None)
+    assert status[CUSTOM.id].problem == "could not connect to the site"
+    nights.hospital.post(500, "DevOps Engineer", day="2026-12-20", words="Posted Today")
+    report = nights.run()  # the first night is still the first time
+    assert [item["company"] for item in report["started"]] == ["Hospital", "Startup"]
 
 
 def test_reading_twice_keeps_what_the_first_reading_found(nights):
@@ -174,13 +243,31 @@ def test_running_out_of_time_skips_no_one_for_good(nights):
     assert nights.run()["problems"] == []
 
 
-def test_clock():
+def test_clock(monkeypatch):
     at = lambda *parts: datetime(2026, 12, *parts, tzinfo=timezone.utc)
-    assert clock.report_day(at(29, 23, 0)) == date(2026, 12, 29)
-    assert clock.report_day(at(30, 0, 12)) == date(2026, 12, 29)
-    assert clock.report_day(at(30, 21, 59)) == date(2026, 12, 29)
-    assert clock.report_day(at(30, 22, 0)) == date(2026, 12, 30)
-    assert clock.send_time(date(2026, 12, 31)) == datetime(2027, 1, 1, tzinfo=timezone.utc)
+    assert clock.report_day(at(31, 5, 0)) == date(2026, 12, 30)
+    assert clock.report_day(at(31, 17, 30)) == date(2026, 12, 30)
+    assert clock.report_day(at(31, 3, 59)) == date(2026, 12, 29)
+    assert clock.report_day(at(31, 4, 0)) == date(2026, 12, 30)
+    assert clock.send_time(date(2026, 12, 31)) == datetime(2027, 1, 1, 6, tzinfo=timezone.utc)
+    assert (clock.us_day(at(31, 5, 59)), clock.us_day(at(31, 6, 0))) == (date(2026, 12, 30), date(2026, 12, 31))
+    assert time(1) <= clock.READ_AT < clock.SEND_AT <= time(12)  # other times need more changes in clock.py
+
+    monkeypatch.setattr(clock, "READ_AT", time(11))
+    monkeypatch.setattr(clock, "SEND_AT", time(11, 30))
+    assert clock.report_day(at(31, 9, 59)) == date(2026, 12, 29)
+    assert clock.report_day(at(31, 11, 0)) == date(2026, 12, 30)
+    assert clock.send_time(date(2026, 12, 30)) == at(31, 11, 30)
+
+
+@pytest.mark.parametrize("hour, shown", [(5, "2026-12-21"), (17, "2026-12-22")])
+def test_a_job_is_not_dated_after_the_day_in_the_us(nights, monkeypatch, hour, shown):
+    """At 05:00 UTC on December 22, it is still December 21 in the US. When a run is late, it can be December 22."""
+    nights.run()
+    monkeypatch.setattr("jobradar.collect.now", lambda: datetime(2026, 12, 22, hour, tzinfo=timezone.utc))
+    nights.greenhouse.post("startup", 2, "DevOps Engineer", published="2026-12-22T03:30:00Z")
+    (job,) = nights.run()["jobs"]
+    assert (job["title"], job["posted"]) == ("DevOps Engineer", shown)
 
 
 def test_at_most_100_new_jobs_from_one_site(nights):
@@ -233,7 +320,7 @@ class NewestOnly:
 @pytest.mark.parametrize("dates", [True, False])
 def test_old_jobs_that_move_up_are_not_new(tmp_path, dates):
     board = "acme.fa.us2.oraclecloud.com/CX_1"
-    nights = Nights(tmp_path, links=[Link("Big", "https://big.com", "oracle", board, "")])
+    nights = Nights(tmp_path, links=[Link("https://big.com", "Big", "oracle", board)])
     site = nights.internet.sites["acme.fa.us2.oraclecloud.com"] = NewestOnly(dates)
     first = nights.run()
     assert (first["open_jobs"], first["cut"]) == (300, [])
@@ -250,7 +337,7 @@ def test_old_jobs_that_move_up_are_not_new(tmp_path, dates):
 
 def test_jobs_that_are_read_in_another_way_are_not_new(tmp_path):
     """First without links, so a job is known by its title, and then by its address."""
-    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+    nights = Nights(tmp_path, links=[CARS])
 
     def show(card):
         jobs = [card.format(number) for number in range(8)]
@@ -267,7 +354,7 @@ def test_jobs_that_are_read_in_another_way_are_not_new(tmp_path):
 
 
 def test_an_old_job_that_a_page_did_not_show_before_is_not_new(tmp_path):
-    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+    nights = Nights(tmp_path, links=[CARS])
 
     def show(jobs):
         cards = [f'<li><a href="/jobs/{n}/x">Welder {n}</a><p>Posted {posted}</p></li>' for n, posted in jobs.items()]
@@ -281,7 +368,7 @@ def test_an_old_job_that_a_page_did_not_show_before_is_not_new(tmp_path):
 
 def test_a_web_page_that_shows_more_of_its_list_has_no_new_jobs(tmp_path):
     """On some days page 2 of a site shows page 1 again. Then only the first jobs are known when it works again."""
-    nights = Nights(tmp_path, links=[Link("Cars", "https://cars.com/en/jobs", "page", "", "")])
+    nights = Nights(tmp_path, links=[CARS])
 
     def show(numbers):
         jobs = [f'<h2><a href="/en/jobs/jr-2026{number:05}/welder">Welder {number}</a></h2>' for number in numbers]
@@ -295,3 +382,20 @@ def test_a_web_page_that_shows_more_of_its_list_has_no_new_jobs(tmp_path):
     assert titles(nights.run()) == []
     show([7001, 7000, *range(500)])
     assert titles(nights.run()) == [("Cars", "Welder 7001")]
+
+
+def test_two_runs_never_read_at_the_same_time(tmp_path, capsys):
+    store, order = Store(tmp_path), []
+
+    def second():
+        with cli._only_run(store):
+            order.append("second")
+
+    with cli._only_run(store):
+        other = threading.Thread(target=second)
+        other.start()
+        other.join(0.3)
+        order.append("first")
+    other.join()
+    assert order == ["first", "second"]
+    assert capsys.readouterr().out == "Career pages are being read right now. Waiting until that is done.\n"

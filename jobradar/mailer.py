@@ -1,21 +1,18 @@
 """Sends the email through a Gmail account, with an app password.
 
 Each subscriber gets a separate email, so nobody sees the other addresses.
-
-The repo is public, and so is the log of every run on GitHub. That is why the addresses come from
-GitHub secrets, and why no message in here has an address in it.
 """
 
 from __future__ import annotations
 
-import os
 import re
 import smtplib
 import ssl
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
+from pathlib import Path
 
-from . import render
+from . import files, render
 
 MOST_SUBSCRIBERS = 5
 
@@ -24,21 +21,29 @@ class MailError(Exception):
     pass
 
 
-def subscribers() -> list[str]:
-    """The addresses in SUBSCRIBERS, with commas or spaces between them."""
-    addresses = list(dict.fromkeys(re.split(r"[\s,;]+", os.environ.get("SUBSCRIBERS", "").strip(" \t\r\n,;"))))
-    if addresses == [""]:
-        raise MailError("The secret SUBSCRIBERS is not set. SETUP.md explains how, in step 4.")
-    for number, address in enumerate(addresses, 1):
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
-            raise MailError(f"Number {number} in SUBSCRIBERS is not an email address.")
+def is_address(text: str) -> bool:
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", text))
+
+
+def checked(addresses: list[str]) -> list[str]:
+    """Subscribers from the file or from the website."""
+    addresses = list(dict.fromkeys(address.strip().lower() for address in addresses if address.strip()))
+    if wrong := [address for address in addresses if not is_address(address)]:
+        raise MailError(f"{wrong[0]} is not an email address.")
     if len(addresses) > MOST_SUBSCRIBERS:
-        raise MailError(f"SUBSCRIBERS has {len(addresses)} addresses. It can have {MOST_SUBSCRIBERS}.")
+        raise MailError(f"There are {len(addresses)} subscribers. There can be {MOST_SUBSCRIBERS}.")
+    return addresses
+
+
+def subscribers(path: Path) -> list[str]:
+    addresses = checked(files.lines(path))
+    if not addresses:
+        raise MailError("There are no subscribers yet. Add an email address on the website, under Settings.")
     return addresses
 
 
 class Mailbox:
-    """Use it as `with Mailbox.from_environment() as mailbox:`."""
+    """Use it as `with Mailbox.from_file(path) as mailbox:`."""
 
     def __init__(self, address: str, password: str, host: str = "smtp.gmail.com", port: int = 587):
         self.address, self.host, self.port = address, host, port
@@ -46,15 +51,13 @@ class Mailbox:
         self._server: smtplib.SMTP | None = None
 
     @classmethod
-    def from_environment(cls) -> Mailbox:
-        address = os.environ.get("GMAIL_ADDRESS", "").strip()
+    def from_file(cls, path: Path) -> Mailbox:
+        """The file has the Gmail address on the first line and the app password on the second."""
+        account = files.lines(path)
+        if len(account) != 2:
+            raise MailError("There is no Gmail account to send with yet. Run: ./radar gmail")
         # Google shows app passwords in four groups. The spaces are not part of it.
-        password = "".join(os.environ.get("GMAIL_APP_PASSWORD", "").split())
-        if not address or not password:
-            raise MailError(
-                "The secrets GMAIL_ADDRESS and GMAIL_APP_PASSWORD are not set. SETUP.md explains how, in step 4."
-            )
-        return cls(address, password)
+        return cls(account[0], "".join(account[1].split()))
 
     def __enter__(self) -> Mailbox:
         try:
@@ -64,10 +67,10 @@ class Mailbox:
         except smtplib.SMTPAuthenticationError:
             raise MailError(
                 "Gmail did not accept the address and app password. Make a new app password at "
-                "https://myaccount.google.com/apppasswords and save it again."
+                "https://myaccount.google.com/apppasswords and run ./radar gmail again."
             ) from None
         except (OSError, smtplib.SMTPException) as error:
-            raise MailError(f"Could not connect to Gmail: {_without_addresses(error)}") from None
+            raise MailError(f"Could not connect to Gmail: {error}") from None
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -82,7 +85,7 @@ class Mailbox:
         try:
             self._server.send_message(message)
         except (OSError, smtplib.SMTPException) as error:
-            raise MailError(f"Gmail did not send it: {_without_addresses(error)}") from None
+            raise MailError(f"Gmail did not send it: {error}") from None
 
     def report_message(self, report: dict, to: str) -> EmailMessage:
         message = self._new(to, render.subject(report))
@@ -107,7 +110,3 @@ class Mailbox:
         message["Date"] = formatdate()
         message["Message-ID"] = make_msgid(domain=self.address.split("@")[-1])
         return message
-
-
-def _without_addresses(error: Exception) -> str:
-    return re.sub(r"[^\s<>'\"(){}:;,]+@[^\s<>'\"(){}:;,]+", "(address)", str(error))

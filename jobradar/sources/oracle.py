@@ -1,8 +1,9 @@
-"""Oracle Recruiting: one request returns the newest 100 jobs."""
+"""Oracle Recruiting: one request returns the newest 100 jobs. A board can have a place that was picked on the site."""
 
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit
 
 from ..models import Job, Newest, SourceError
 from ..text import clean, utc_day, with_mode
@@ -11,16 +12,29 @@ from ..web import Web
 NAME = "Oracle Recruiting"
 MOST = 100
 
+_REST = r"([^\s\"'<>]*)"
 _LINK = re.compile(
-    r"\b([\w-]+\.fa\.[\w.-]*oraclecloud\.com)/hcmUI/CandidateExperience/(?:[\w-]+/)?sites?/([\w-]+)", re.I
+    rf"\b([\w-]+\.fa\.[\w.-]*oraclecloud\.com)/hcmUI/CandidateExperience/(?:[\w-]+/)?sites?/([\w-]+){_REST}", re.I
 )
-# Oracle's own career site hides its address.
-_OWN = {"careers.oracle.com/en/sites/jobsearch": "eeho.fa.us2.oraclecloud.com/CX_45001"}
+_OWN = re.compile(rf"\bcareers\.oracle\.com/\w+/sites/jobsearch\b{_REST}", re.I)  # it hides its address
+_SERVER = re.compile(r"\b([\w-]+\.fa\.[\w.-]*oraclecloud\.com)", re.I)
+_PLACE = re.compile(r"[?&]((?:locationId|selectedLocationsFacet)=\d+)")
 
 
 def find(text: str) -> list[str]:
-    boards = [f"{host.lower()}/{site}" for host, site in _LINK.findall(text)]
-    return boards + [board for address, board in _OWN.items() if address in text.lower()]
+    boards = [(f"{host.lower()}/{site}", rest) for host, site, rest in _LINK.findall(text)]
+    boards += [("eeho.fa.us2.oraclecloud.com/CX_45001", rest) for rest in _OWN.findall(text)]
+    return [board + _place_in(rest) for board, rest in boards]
+
+
+def find_in_page(address: str, page: str) -> str | None:
+    """A company's own address, such as apply.acme.com/en/sites/CX_1/jobs. The page tells which server is behind it."""
+    site, server = re.search(r"/sites/(CX[\w-]*)", urlsplit(address).path), _SERVER.search(page)
+    return f"{server[1].lower()}/{site[1]}{_place_in(address)}" if site and server else None
+
+
+def _place_in(link: str) -> str:
+    return f"?{place[1]}" if (place := _PLACE.search(link)) else ""
 
 
 async def _ask(host: str, what: str, query: str, web: Web) -> list[dict]:
@@ -30,9 +44,17 @@ async def _ask(host: str, what: str, query: str, web: Web) -> list[dict]:
     return data["items"]
 
 
-async def _search(board: str, most: int, web: Web) -> dict:
+def _parts(board: str) -> tuple[str, str, str]:
+    """The host, the site, and maybe a place."""
     host, site = board.split("/")
-    finder = f"findReqs;siteNumber={site},limit={most},sortBy=POSTING_DATES_DESC"
+    return host, *site.partition("?")[::2]
+
+
+async def _search(board: str, most: int, web: Web, groups: str = "LOCATIONS") -> dict:
+    """The newest jobs, and how many there are in each place, or in each part of the company."""
+    host, site, place = _parts(board)
+    place = f"{place}," if place else ""
+    finder = f"findReqs;siteNumber={site},facetsList={groups},limit={most},{place}sortBy=POSTING_DATES_DESC"
     found = await _ask(
         host, "recruitingCEJobRequisitions", f"expand=requisitionList.secondaryLocations&finder={finder}", web
     )
@@ -43,7 +65,11 @@ async def _search(board: str, most: int, web: Web) -> dict:
 
 async def read(board: str, web: Web) -> list[Job]:
     answer = await _search(board, MOST, web)
-    host, site = board.split("/")
+    host, site, picked = _parts(board)
+    if web.only_us and not picked and int(answer.get("TotalJobsCount") or 0) > MOST:
+        places = {place.get("Name"): place.get("Id") for place in answer.get("locationsFacet") or []}
+        if place := places.get("United States") or places.get("United States of America"):
+            answer = await _search(f"{board}?locationId={place}", MOST, web)
     jobs = [
         Job(
             id=str(item["Id"]),
@@ -67,5 +93,5 @@ def _place(item: dict) -> str:
 
 async def company(board: str, web: Web) -> str:
     """Large companies have many parts here. Then none of them is the name of the whole."""
-    groups = (await _search(board, 1, web)).get("organizationsFacet") or []
+    groups = (await _search(board, 1, web, "ORGANIZATIONS")).get("organizationsFacet") or []
     return clean(groups[0].get("Name")) if len(groups) == 1 else ""

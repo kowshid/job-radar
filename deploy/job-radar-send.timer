@@ -1,0 +1,10 @@
+[Unit]
+Description=Job Radar sends the emails
+
+[Timer]
+OnCalendar=*-*-* @SEND@ UTC
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

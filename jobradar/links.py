@@ -1,23 +1,28 @@
-"""The list of companies to watch, kept in links.csv."""
+"""Links to career pages: how to read what somebody typed, and what the program found out about each one."""
 
 from __future__ import annotations
 
 import csv
+import io
 import re
 from dataclasses import astuple, dataclass, fields
 from pathlib import Path
 
+from . import files
 from .sources import SOURCES, UNKNOWN
 from .text import slug
 
 
 @dataclass
 class Link:
-    company: str
     url: str
-    system: str
-    board: str
-    added: str
+    company: str = ""  # "" when nobody typed a name and the site was not read yet
+    system: str = UNKNOWN
+    board: str = ""
+
+    @property
+    def name(self) -> str:
+        return self.company or name_from_address(self.url, self.board)
 
     @property
     def where(self) -> str:
@@ -33,49 +38,34 @@ class Link:
 COLUMNS = [column.name for column in fields(Link)]
 
 
-def load(path: Path) -> list[Link]:
+def key(url: str) -> str:
+    """The same for every way to write one address."""
+    return re.sub(r"^https?://(?:www\.)?", "", url.strip(), flags=re.I).rstrip("/").lower()
+
+
+def load(path: Path) -> dict[str, Link]:
+    """What is known about each link, by its key."""
     if not path.exists():
-        return []
-    with path.open(newline="", encoding="utf-8-sig") as file:
-        rows = [{key: (row.get(key) or "").strip() for key in COLUMNS} for row in csv.DictReader(file)]
-    links = []
-    for row in rows:
-        if row["url"]:
-            row["system"] = row["system"].lower() if row["system"].lower() in SOURCES else UNKNOWN
-            row["company"] = row["company"] or row["board"] or row["url"]
-            links.append(Link(**row))
-    return list({link.id: link for link in links}.values())
+        return {}
+    known = {}
+    for row in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))):
+        link = Link(**{column: (row.get(column) or "").strip() for column in COLUMNS})
+        link.system = link.system if link.system in SOURCES else UNKNOWN
+        known[key(link.url)] = link
+    return known
 
 
 def save(path: Path, links: list[Link]) -> None:
-    with path.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(COLUMNS)
-        writer.writerows(astuple(link) for link in links)
-
-
-def remove(links: list[Link], wanted: str) -> str:
-    """Take one company off the list. `wanted` is its name or its link. Says what happened."""
-
-    def plain(text: str) -> str:
-        return text.strip().lower().rstrip("/")
-
-    wanted = _BULLET.sub("", wanted)
-    names = {plain(wanted), *(plain(request.url) for request in parse(wanted))}
-    found = [link for link in links if names & {plain(link.company), plain(link.url)}]
-    if len(found) == 1:
-        links.remove(found[0])
-        return f"Removed {found[0].company}. Its saved jobs are deleted in the next nightly run."
-    if found:
-        return f"Not removed: {len(found)} companies have this name. Use the link instead."
-    similar = [link.company for link in links if plain(wanted) in plain(link.company)]
-    hint = f" Do you mean {' or '.join(similar)}?" if 0 < len(similar) <= 5 else ""
-    return f"Not removed: no company on the list has this name or link.{hint}"
+    text = io.StringIO()
+    writer = csv.writer(text, lineterminator="\n")
+    writer.writerow(COLUMNS)
+    writer.writerows(astuple(link) for link in links)
+    files.write(path, text.getvalue())
 
 
 @dataclass
 class Request:
-    """One line that somebody typed: a link, and maybe a name and a board."""
+    """What somebody typed: a link, and maybe a name and how to read it."""
 
     url: str
     company: str = ""
@@ -88,7 +78,7 @@ _URL = re.compile(rf"https?://{_REST}+", re.I)
 _BARE_URL = re.compile(rf"(?<![\w@.])(?:[\w-]+\.)+[a-z]{{2,}}(?:/{_REST}*)?", re.I)
 _BULLET = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+")  # in front of a line that was copied from a list
 _WITH_BOARDS = [system for system in SOURCES if system not in ("page", "chrome")]
-_BOARD = re.compile(rf"(?<!\S)({'|'.join(_WITH_BOARDS)}):((?!//)\S+)", re.I)
+_BOARD = re.compile(rf"(?<!\S)(?:({'|'.join(_WITH_BOARDS)}):((?!//)\S+)|(?<=\S\s)(page|chrome)()\s*$)", re.I)
 
 
 def parse(text: str) -> list[Request]:
@@ -98,6 +88,7 @@ def parse(text: str) -> list[Request]:
         https://www.sentinelone.com/jobs
         Corewell Health https://spectrumhealth.wd5.myworkdayjobs.com/CorewellHealthCareers/
         SentinelOne, www.sentinelone.com/jobs greenhouse:sentinellabs
+        BEUMER Group https://www.beumergroup.com/careers/jobs/ chrome
     """
     requests = []
     for line in text.splitlines():
@@ -113,8 +104,23 @@ def parse(text: str) -> list[Request]:
                 Request(
                     url=url if url.lower().startswith("http") else "https://" + url,
                     company=" ".join(name.split()),
-                    system=board[1].lower() if board and len(found) == 1 else "",
-                    board=board[2] if board and len(found) == 1 else "",
+                    system=(board[1] or board[3]).lower() if board and len(found) == 1 else "",
+                    board=board[2] or "" if board and len(found) == 1 else "",
                 )
             )
     return requests
+
+
+_NOT_THE_NAME = set("www career careers job jobs apply talent talents recruiting work co com org net".split())
+
+
+def name_from_address(url: str, board: str = "") -> str:
+    """A last resort: "https://careers.acme-labs.com/jobs" becomes "Acme Labs"."""
+    name = board.split("/")[1 if "ultipro" in board and "/" in board else 0].removeprefix("eu:")
+    if re.search(r"\d.*\d.*\d", name):  # a code, not a name
+        name = f"{url.split('//')[-1].split('/')[0]} {name[:8]}"
+    elif not name or "." in name:
+        parts = url.split("//")[-1].split("/")[0].split(".")
+        named = [part for part in parts[:-1] if part not in _NOT_THE_NAME] or parts[-1:]
+        name = named[0 if "myworkday" in url else -1]
+    return name if " " in name else name.replace("-", " ").replace("_", " ").title()

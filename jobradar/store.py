@@ -1,21 +1,37 @@
-"""What the program remembers between nights.
+"""The data folder. Everything in it is a plain file, and there is no database.
 
-Everything is plain text in the data folder, so each change shows up in git:
+Yours, to change by hand or on the website:
 
-    data/jobs/<link>.tsv        every job on a link and the day it first appeared
-    data/status.csv             how each link is doing
-    data/reports/<day>.json     what one email says, and which subscribers already got it
+    lists/<name>.txt            the companies of one list (or .csv or .xlsx, see lists.py)
+    subscribers.txt             who gets the email, one address on each line
+    config.yml                  the job titles and the other settings
+
+What the program remembers between nights:
+
+    links.csv                   how to read each link
+    status.csv                  how each link is doing
+    jobs/<link>.tsv             every job on a link and the day it first appeared
+    reports/<list>/<day>.json   what one email says, and who already got it
+
+    private/                    passwords and keys, only for the user that runs the program
 """
 
 from __future__ import annotations
 
 import csv
+import io
 import json
-from dataclasses import dataclass
+import shutil
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import files, lists
+from .links import Link, Request, key
+from .links import load as load_links
+from .links import save as save_links
 from .models import Job, Newest
+from .sources import UNKNOWN
 
 KEEP_GONE = 30  # days to remember a job that was taken down, in case it comes back
 MANY = 50  # so many jobs at once on a web page can mean that more of its list came into view
@@ -38,7 +54,7 @@ class Status:
     since: date | None = None  # the first day the link was read
     last_ok: date | None = None  # the last day the link could be read
     last_new: date | None = None  # the last day a new job appeared
-    open_jobs: int = 0
+    open_jobs: int | None = None
     problem: str = ""
 
     def silent(self) -> int:
@@ -57,9 +73,33 @@ def _text(day: date | None) -> str:
 class Store:
     def __init__(self, folder: Path):
         self.folder = folder
+        self.lists_folder = folder / "lists"
         self.jobs_folder = folder / "jobs"
         self.reports_folder = folder / "reports"
+        self.links_file = folder / "links.csv"
         self.status_file = folder / "status.csv"
+        self.config_file = folder / "config.yml"
+        self.subscribers_file = folder / "subscribers.txt"
+        self.private = folder / "private"
+
+    # Lists and links
+
+    def links(self, name: str) -> list[Link]:
+        """The companies on a list, with what is known about their links."""
+        known = load_links(self.links_file)
+        return [_with_what_is_known(request, known) for request in lists.read(self.lists_folder, name)]
+
+    def all_links(self) -> dict[str, list[Link]]:
+        return {name: self.links(name) for name in lists.names(self.lists_folder)}
+
+    def remember(self, links: list[Link]) -> None:
+        """Keep what was found out about these links."""
+        with files.alone(self.folder):
+            known = load_links(self.links_file)
+            for link in links:
+                if link.system != UNKNOWN or key(link.url) not in known:
+                    known[key(link.url)] = link
+            save_links(self.links_file, list(known.values()))
 
     # Jobs
 
@@ -75,11 +115,10 @@ class Store:
         return jobs
 
     def save_jobs(self, link_id: str, jobs: dict[str, Saved]) -> None:
-        self.jobs_folder.mkdir(parents=True, exist_ok=True)
         lines = ["id\tfirst_seen\tgone\ttitle"]
         for job_id, job in sorted(jobs.items()):
             lines.append(f"{job_id}\t{job.first_seen.isoformat()}\t{_text(job.gone)}\t{job.title}")
-        (self.jobs_folder / f"{link_id}.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        files.write(self.jobs_folder / f"{link_id}.tsv", "\n".join(lines) + "\n")
 
     # Status
 
@@ -94,56 +133,63 @@ class Store:
                     since=_day(row["since"]),
                     last_ok=_day(row["last_ok"]),
                     last_new=_day(row["last_new"]),
-                    open_jobs=int(row["open_jobs"] or 0),
+                    open_jobs=int(row["open_jobs"]) if row["open_jobs"] else None,
                     problem=row["problem"],
                 )
                 for row in csv.DictReader(file)
             }
 
     def save_status(self, status: dict[str, Status]) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with self.status_file.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file, lineterminator="\n")
-            writer.writerow(["link", "company", "url", "since", "last_ok", "last_new", "open_jobs", "problem"])
-            for link_id, state in sorted(status.items()):
-                writer.writerow(
-                    [
-                        link_id,
-                        state.company,
-                        state.url,
-                        _text(state.since),
-                        _text(state.last_ok),
-                        _text(state.last_new),
-                        state.open_jobs,
-                        state.problem,
-                    ]
-                )
-
-    def forget_others(self, link_ids: set[str]) -> None:
-        """Delete the saved jobs of links that are no longer on the list."""
-        for path in self.jobs_folder.glob("*.tsv"):
-            if path.stem not in link_ids:
-                path.unlink()
+        text = io.StringIO()
+        writer = csv.writer(text, lineterminator="\n")
+        writer.writerow(["link", "company", "url", "since", "last_ok", "last_new", "open_jobs", "problem"])
+        for link_id, state in sorted(status.items()):
+            days = _text(state.since), _text(state.last_ok), _text(state.last_new)
+            writer.writerow([link_id, state.company, state.url, *days, state.open_jobs, state.problem])
+        files.write(self.status_file, text.getvalue())
 
     # Reports
 
-    def load_report(self, day: date) -> dict | None:
-        path = self.reports_folder / f"{day.isoformat()}.json"
+    def report_file(self, name: str, day: date | str) -> Path:
+        return self.reports_folder / name / f"{day}.json"
+
+    def load_report(self, name: str, day: date | str) -> dict | None:
+        path = self.report_file(name, day)
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
-    def save_report(self, report: dict) -> None:
-        self.reports_folder.mkdir(parents=True, exist_ok=True)
-        path = self.reports_folder / f"{report['day']}.json"
-        path.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    def save_report(self, name: str, report: dict) -> None:
+        files.write(self.report_file(name, report["day"]), json.dumps(report, indent=1, ensure_ascii=False) + "\n")
 
-    def reports(self) -> list[dict]:
-        """All kept reports, oldest first."""
-        return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(self.reports_folder.glob("*.json"))]
+    def nights(self, name: str) -> list[str]:
+        """The days that there is a report for, oldest first."""
+        return sorted(path.stem for path in (self.reports_folder / name).glob("*.json"))
 
-    def drop_old_reports(self, today: date) -> None:
-        for path in self.reports_folder.glob("*.json"):
+    # Tidying up
+
+    def forget_others(self, all_links: dict[str, list[Link]], today: date) -> None:
+        """Delete what belongs to links and lists that are gone, and old reports."""
+        links = [link for of_list in all_links.values() for link in of_list]
+        ids, keys = {link.id for link in links}, {key(link.url) for link in links}
+        for path in self.jobs_folder.glob("*.tsv"):
+            if path.stem not in ids:
+                path.unlink()
+        with files.alone(self.folder):
+            save_links(self.links_file, [link for name, link in load_links(self.links_file).items() if name in keys])
+        for folder in self.reports_folder.glob("*"):
+            if folder.name not in all_links:
+                shutil.rmtree(folder)
+        for path in self.reports_folder.glob("*/*.json"):
             if date.fromisoformat(path.stem) < today - timedelta(days=KEEP_REPORTS):
                 path.unlink()
+
+
+def _with_what_is_known(request: Request, known: dict[str, Link]) -> Link:
+    """What somebody typed in the list counts more than what was found out."""
+    found = known.get(key(request.url), Link(request.url))
+    link = replace(found, url=request.url, company=request.company or found.company)
+    if request.system and (request.system, request.board) != (link.system, link.board):
+        link.system, link.board = request.system, request.board
+    return link
 
 
 def _any_left(saved: dict[str, Saved], jobs: list[Job]) -> bool:

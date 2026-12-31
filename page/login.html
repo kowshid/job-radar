@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Log in to Job Radar</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body class="login">
+    <form method="post">
+      <h1>Job Radar</h1>
+      <label class="field">
+        <span>Email</span>
+        <input name="email" type="email" autocomplete="username" value="{{ email }}" required {{ "" if email else "autofocus" }} />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input name="password" type="password" autocomplete="current-password" required {{ "autofocus" if email else "" }} />
+      </label>
+      {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+      <button class="main">Log in</button>
+    </form>
+  </body>
+</html>

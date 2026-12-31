@@ -37,7 +37,10 @@ class Web:
         total: int = 30,
         pause: float = 1.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        only_us: bool = False,
     ):
+        # Some sites have so many jobs that only the newest are read. Those can be asked for their jobs in the US.
+        self.only_us = only_us
         self._options = {
             "headers": HEADERS,
             "timeout": httpx.Timeout(45, connect=15),

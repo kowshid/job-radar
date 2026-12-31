@@ -1,0 +1,553 @@
+/* The board of an air traffic controller: white paper strips on a gray console.
+   B612 is the typeface that Airbus had made for cockpit screens. */
+
+@font-face {
+  font-family: "B612";
+  src: url("fonts/b612-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "B612";
+  src: url("fonts/b612-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --board: #d3dadb;
+  --strip: #ffffff;
+  --ink: #12242e;
+  --soft: #465a65;
+  --rule: #a9b5b9;
+  --match: #f2b234;
+  --warning: #a3262e;
+  --focus: #1f5fa8;
+  --edge: max(24px, calc((100vw - 1160px) / 2 + 24px)); /* lines the header up with the page */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --board: #19242b;
+    --strip: #26343c;
+    --ink: #e6edef;
+    --soft: #a9b9c0;
+    --rule: #475861;
+    --warning: #ff9c96;
+    --focus: #74aef0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--ink);
+  font:
+    15px/1.5 "B612",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+h2 span,
+summary span,
+button span {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+/* Frame */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0 40px;
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--rule);
+}
+
+h1 {
+  padding: 16px 0;
+  line-height: 24px;
+}
+
+nav {
+  display: flex;
+  gap: 24px;
+}
+
+nav a {
+  padding: 16px 0 12px;
+  border-bottom: 4px solid transparent;
+  line-height: 24px;
+  text-decoration: none;
+}
+
+nav a:hover {
+  border-color: var(--rule);
+}
+
+nav a[aria-current] {
+  border-color: var(--ink);
+}
+
+#logout {
+  margin-left: auto;
+  padding: 16px 0;
+  line-height: 24px;
+}
+
+main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px 24px 80px;
+}
+
+.note {
+  margin: 24px 0 0;
+  color: var(--soft);
+}
+
+.problem {
+  color: var(--warning);
+}
+
+/* The lists. The one that is shown stands out by its weight. */
+
+.lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 28px;
+  margin-bottom: 24px;
+  font-size: 20px;
+}
+
+.lists a {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.lists a:hover {
+  text-decoration: underline;
+}
+
+.lists a[aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lists button {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+/* Controls */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field:last-child {
+  width: 260px;
+  margin-left: auto;
+}
+
+.field > span {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+small {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+input,
+select,
+textarea,
+button {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--soft);
+  border-radius: 0;
+  background: var(--strip);
+  color: var(--ink);
+  font: inherit;
+}
+
+input,
+textarea {
+  width: 100%;
+}
+
+textarea {
+  height: auto;
+  padding-block: 8px;
+  resize: vertical;
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+input[type="file"] {
+  height: auto;
+  padding: 8px 10px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  padding: 0 16px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover {
+  border-color: var(--ink);
+}
+
+button[aria-pressed="true"],
+button.main {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--strip);
+}
+
+button[aria-pressed="true"] span {
+  color: inherit;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A button that looks like a link, for things that are done now and then */
+button.plain {
+  height: auto;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Forms */
+
+form {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+form .field:last-child {
+  width: auto;
+  margin: 0;
+}
+
+form.new {
+  margin-bottom: 24px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.done .note {
+  margin: 0;
+}
+
+.done .problem {
+  color: var(--warning);
+}
+
+.settings {
+  gap: 24px;
+}
+
+.settings h2 {
+  margin: 0;
+}
+
+.settings input[type="number"] {
+  width: 120px;
+}
+
+.adding {
+  margin-bottom: 24px;
+}
+
+.adding summary {
+  margin: 0;
+}
+
+.adding form {
+  margin-top: 16px;
+}
+
+.about-list {
+  display: flex;
+  gap: 24px;
+}
+
+.login {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  padding: 16px;
+}
+
+.login form {
+  width: min(320px, 100vw - 32px);
+}
+
+.login h1 {
+  padding: 0;
+}
+
+.login p {
+  margin: 0;
+}
+
+/* New jobs. Each one is a strip in a holder, and the holders of matching jobs are yellow. */
+
+h2 {
+  margin-top: 28px;
+}
+
+.jobs {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs li {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 4fr);
+  align-items: baseline;
+  gap: 24px;
+  padding: 10px 12px;
+  border-left: 8px solid var(--rule);
+  background: var(--strip);
+}
+
+.jobs .match {
+  border-color: var(--match);
+}
+
+.jobs a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.jobs a:hover {
+  text-decoration: underline;
+}
+
+.jobs span:last-child {
+  font-size: 13px;
+}
+
+summary {
+  width: fit-content;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+/* The company's name is in the line above these. */
+details li span:nth-child(2) {
+  display: none;
+}
+
+details li span:last-child {
+  grid-column: 2 / -1;
+}
+
+/* Companies */
+
+table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  background: var(--strip);
+}
+
+th,
+td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+thead th {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+  text-align: right;
+}
+
+.said {
+  width: 40%;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.problem .said {
+  color: var(--warning);
+}
+
+td:last-child {
+  font-size: 13px;
+  text-align: right;
+}
+
+tr.problem {
+  color: inherit;
+}
+
+/* Phones */
+
+@media (max-width: 700px) {
+  header,
+  main {
+    padding-inline: 16px;
+  }
+
+  h1,
+  #logout {
+    padding: 12px 0 0;
+  }
+
+  .login h1 {
+    padding: 0;
+  }
+
+  nav {
+    order: 1;
+    width: 100%;
+  }
+
+  nav a {
+    padding: 8px 0;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* smaller text makes an iPhone zoom in */
+  }
+
+  .controls {
+    display: grid;
+    justify-content: stretch;
+  }
+
+  .field:last-child {
+    width: auto;
+    margin: 0;
+  }
+
+  .jobs li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  details li span:last-child {
+    grid-column: 1;
+  }
+
+  table,
+  tbody,
+  tr,
+  tbody th,
+  td,
+  .said {
+    display: block;
+    width: auto;
+  }
+
+  thead,
+  td:empty {
+    display: none;
+  }
+
+  tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  tbody th,
+  td,
+  td:nth-child(2),
+  td:last-child {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--soft);
+    font-size: 13px;
+  }
+}

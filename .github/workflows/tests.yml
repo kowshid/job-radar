@@ -1,9 +1,6 @@
 name: Tests
 
-# Only when the program or the page changes, not when the nightly run saves its data.
-on:
-  push:
-    paths: ["jobradar/**", "page/**", "tests/**", "requirements*.txt", ".github/workflows/tests.yml"]
+on: push
 
 permissions:
   contents: read
@@ -12,12 +9,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"] # Ubuntu 24.04 has the first one
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements*.txt
+      - run: shellcheck deploy/*.sh radar
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q

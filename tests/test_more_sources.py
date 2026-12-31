@@ -3,6 +3,7 @@
 Each fake site has the habit that the real one showed when it was looked at in a browser.
 """
 
+import asyncio
 import json
 from datetime import date
 from html import escape
@@ -12,10 +13,12 @@ import pytest
 
 from fake_sites import Internet
 from jobradar.models import Newest, SourceError
+from jobradar.reading import _filters
 from jobradar.sources import (
     adp,
     brassring,
     dayforce,
+    eightfold,
     isolved,
     myjobs,
     oracle,
@@ -25,11 +28,13 @@ from jobradar.sources import (
     phenom,
     radancy,
     sense,
+    smartrecruiters,
     successfactors,
     ukg,
     zoho,
 )
-from test_adding import add
+from test_reading import how
+from test_reading import read as read_links
 from test_sources import ask, read
 
 GUID = "d30f5023-d13a-481d-a74b-946dc36ff36b"
@@ -248,11 +253,10 @@ def test_ukg_finds_the_board_and_reads_the_newest(number_of_jobs, read_jobs):
 def test_ukg_with_and_without_the_board_in_the_link():
     internet = Internet()
     internet.sites["recruiting.ultipro.com"] = ukg_site(2)
-    outcomes, known = add(
+    links, _ = read_links(
         f"https://recruiting.ultipro.com/ACME/\nhttps://recruiting.ultipro.com/ACME/JobBoard/{GUID}", internet
     )
-    assert sorted(outcome.added for outcome in outcomes) == [False, True]
-    assert known[0].board == f"recruiting.ultipro.com/ACME/JobBoard/{GUID}"
+    assert {link.board for link in links} == {f"recruiting.ultipro.com/ACME/JobBoard/{GUID}"}
 
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
@@ -508,7 +512,7 @@ class Phenom:
         )
 
     def find(self, ticked):
-        return [job for job in self.jobs if job["category"] in ticked.get("category", [job["category"]])]
+        return [job for job in self.jobs if all(job.get(name) in values for name, values in ticked.items())]
 
 
 @pytest.mark.parametrize(
@@ -541,17 +545,75 @@ def test_phenom_notices_a_page_that_it_does_not_understand():
 def test_a_system_on_the_company_s_own_address_is_recognised():
     internet = Internet()
     internet.sites["jobs.acme.org"] = Phenom(category="Support")
-    (outcome,), known = add("Acme https://jobs.acme.org/c/support-jobs", internet)
-    assert outcome.message == "Added Acme (Phenom, 220 open jobs)."
-    assert (known[0].system, known[0].board) == ("phenom", "jobs.acme.org/c/support-jobs")
+    (link,), (jobs,) = read_links("Acme https://jobs.acme.org/c/support-jobs", internet)
+    assert (how(link), jobs.total) == (("phenom", "jobs.acme.org/c/support-jobs"), 220)
+
+
+def read_us(source, board, internet):
+    async def run():
+        async with internet.web(only_us=True) as web:
+            return await source.read(board, web)
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("name, total", [("United States of America", 110), ("USA", 330)])
+def test_phenom_is_asked_for_jobs_in_the_us(name, total):
+    """The second site calls it something else, and then all jobs are read as before."""
+    internet = Internet()
+    site = internet.sites["jobs.acme.org"] = Phenom()
+    for number, job in enumerate(site.jobs):
+        job["country"] = name if number % 3 == 0 else "India"
+    jobs = read_us(phenom, "jobs.acme.org/us/en/search-results", internet)
+    assert (len(jobs), jobs.total) == (100, total)
+    assert all(int(job.id[1:]) % 3 == 0 for job in jobs) == (total == 110)
+
+
+def test_oracle_is_asked_for_jobs_in_the_us():
+    asked = []
+
+    def site(request):
+        asked.append(str(request.url))
+        here = "locationId=77" in asked[-1]
+        items = [{"Id": n, "Title": "SRE", "PrimaryLocation": "United States"} for n in range(100)]
+        places = [{"Id": 5, "Name": "TN, United States"}, {"Id": 77, "Name": "United States"}]
+        search = {"TotalJobsCount": 150 if here else 900, "requisitionList": items, "locationsFacet": places}
+        return answer(items=[search])
+
+    internet = Internet()
+    internet.sites["acme.fa.us2.oraclecloud.com"] = site
+    assert read_us(oracle, "acme.fa.us2.oraclecloud.com/CX_1", internet).total == 150
+    assert read(oracle, "acme.fa.us2.oraclecloud.com/CX_1", internet).total == 900
+    # A place that was picked on the site is in the link
+    link = "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?location=Troy&locationId=9"
+    assert oracle.find(link) == ["acme.fa.us2.oraclecloud.com/CX_1?locationId=9"]
+    read_us(oracle, *oracle.find(link), internet)
+    assert "locationId=9," in asked[-1]
+
+
+def test_successfactors_is_asked_for_jobs_in_the_us():
+    def site(request):
+        here = request.url.params.get("locationsearch") == "US"
+        rows = [
+            f'<tr><td><a class="jobTitle-link" href="/job/x/{n}/">SRE</a></td>'
+            f'<td class="jobLocation">{"Troy, MI, US" if here or n % 2 else "Pune, IN"}</td></tr>'
+            for n in range(int(request.url.params.get("startrow", 0)), 200)[:25]
+        ]
+        label = f'<span class="paginationLabel">Results 1 to 25 of {120 if here else 200}</span>'
+        return httpx.Response(200, html=f'{label}<table id="searchresults">{"".join(rows)}</table>')
+
+    internet = Internet()
+    internet.sites["careers.acme.com"] = site
+    assert read_us(successfactors, "careers.acme.com/search/", internet).total == 120
+    assert read(successfactors, "careers.acme.com/search/", internet).total == 200
 
 
 def test_when_the_guess_was_wrong_the_page_is_read_like_any_other():
     internet = Internet()
     jobs = "".join(f'<li><a href="/job/{n}/">Software Engineer {n}</a></li>' for n in range(5))
     internet.add_page("https://acme.org/search-jobs", f"<script>var phApp = {{}}</script>{jobs}")
-    (outcome,), known = add("Acme https://acme.org/search-jobs", internet)
-    assert outcome.message == "Added Acme (web page, 5 open jobs)."
+    (link,), (jobs,) = read_links("Acme https://acme.org/search-jobs", internet)
+    assert (how(link), len(jobs)) == (("page", ""), 5)
 
 
 def brassring_site(answer_to_more):
@@ -593,3 +655,99 @@ def test_brassring_starts_with_the_jobs_in_the_page(answer_to_more, readable):
     jobs = read(brassring, board, internet)
     assert (len(jobs), getattr(jobs, "total", 70)) == (readable, 70)
     assert (jobs[0].title, jobs[0].place, jobs[0].posted) == ("R&D Engineer", "Troy", date(2026, 12, 30))
+
+
+def eightfold_site(number, us=0, api="/api/pcsx/search"):
+    """The newest `us` of them are in the US. It gives ten jobs at a time, whatever it is asked for."""
+
+    def site(request):
+        asked = request.url.params
+        if request.url.path != api:
+            return httpx.Response(403, json={"message": "Not authorized for PCSX"})
+        assert (asked["domain"], asked["sort_by"]) == ("acme.com", "timestamp")
+        places = [["Boise, Idaho, United States of America"]] * us + [["Singapore"]] * (number - us)
+        rows = [
+            {"id": n, "name": f"Job {n}", "locations": place, "workLocationOption": "onsite", "postedTs": 1798588800}
+            for n, place in enumerate(places)
+            if asked["location"] in place[0]
+        ]
+        start = int(asked["start"])
+        found = {"positions": [row | {"positionUrl": f"/careers/job/{row['id']}"} for row in rows[start : start + 10]]}
+        return answer(**(found | {"count": len(rows)} if "v2" in api else {"data": found | {"count": len(rows)}}))
+
+    return site
+
+
+@pytest.mark.parametrize("api", ["/api/pcsx/search", "/api/apply/v2/jobs"])
+def test_eightfold(api):
+    internet = Internet()
+    internet.sites["careers.acme.com"] = eightfold_site(885 + 1500, us=885, api=api)
+    page = '<script src="https://static.vscdn.net/x.js"></script><script>window._EF_GROUP_ID = "acme.com";</script>'
+    board = eightfold.find_in_page("https://careers.acme.com/careers?start=0&pid=43301356&sort_by=hot", page)
+    assert board == "careers.acme.com/acme.com"
+    assert eightfold.find_in_page("https://careers.acme.com/careers", "<h1>Careers</h1>") is None
+
+    jobs = read_us(eightfold, board, internet)
+    assert (len(jobs), jobs.total, len({job.id for job in jobs})) == (100, 885, 100)
+    assert jobs[7].url == "https://careers.acme.com/careers/job/7"
+    assert (jobs[7].place, jobs[7].posted) == ("Boise, Idaho, United States of America", date(2026, 12, 30))
+    assert read(eightfold, board, internet).total == 2385
+
+
+def test_eightfold_with_few_jobs_and_a_search():
+    internet = Internet()
+    internet.sites["acme.eightfold.ai"] = eightfold_site(23, us=20)
+    board = eightfold.find_in_page("https://acme.eightfold.ai/careers?domain=acme.com&location=Boise", "eightfold")
+    assert board == "acme.eightfold.ai/acme.com?location=Boise"
+    assert len(read_us(eightfold, board, internet)) == 20
+    assert len(read_us(eightfold, "acme.eightfold.ai/acme.com", internet)) == 23  # and the places are sorted out later
+
+
+def test_oracle_on_the_address_of_the_company():
+    """This is how apply.ford.com works. The place that was picked there has another name in the link."""
+    internet, asked = Internet(), []
+
+    def server(request):
+        asked.append(request.url.params["finder"])
+        job = {"Id": "1", "Title": "Nurse", "PrimaryLocation": "Dearborn, MI, United States"}
+        return answer(items=[{"TotalJobsCount": 1, "requisitionList": [job]}])
+
+    internet.sites["efds.fa.em5.oraclecloud.com"] = server
+    internet.sites["apply.acme.com"] = lambda request: httpx.Response(
+        200, html='<a href="https://efds.fa.em5.oraclecloud.com:443/hcmUI/CandidateExperience">Home</a>'
+    )
+    link = (
+        "https://apply.acme.com/en/sites/CX_1/jobs?lastSelectedFacet=LOCATIONS&selectedLocationsFacet=300000000425727"
+    )
+    (found,), (jobs,) = read_links(link, internet)
+    assert how(found) == ("oracle", "efds.fa.em5.oraclecloud.com/CX_1?selectedLocationsFacet=300000000425727")
+    assert [job.title for job in jobs] == ["Nurse"]
+    assert all(",selectedLocationsFacet=300000000425727," in finder for finder in asked)
+
+
+def test_smartrecruiters_is_asked_for_jobs_in_the_us():
+    internet, asked = Internet(), []
+
+    def server(request):
+        asked.append(request.url.params.get("country"))
+        total, start = 259 if asked[-1] == "us" else 4000, int(request.url.params["offset"])
+        rows = range(start, min(start + 100, total))
+        return answer(totalFound=total, content=[{"id": n, "name": f"Job {n}"} for n in rows])
+
+    internet.sites["api.smartrecruiters.com"] = server
+    assert len(read_us(smartrecruiters, "Acme", internet)) == 259
+    assert asked == [None, "us", "us", "us"]
+
+
+def test_a_link_that_asks_for_the_us_is_like_one_that_asks_for_nothing():
+    """Then a board is easier to read than the page, and jobs in other countries are left out anyway."""
+
+    def filters(query, only_us=True):
+        return bool(_filters(f"https://acme.com/jobs?{query}", Internet().web(only_us=only_us)))
+
+    wipro = "searchResultView=LIST&facetFilters=%7B%22jobLocationCountry%22%3A%5B%22United+States%22%5D%7D&pageNumber=0"
+    for query in ("country=us", "country=United%20States", wipro):
+        assert (filters(query), filters(query, only_us=False)) == (False, True)
+    for query in ("country=ca", "q=devops&country=us", "location=Austin"):
+        assert filters(query)
+    assert not filters("start=0&sort_by=hot&show_all=1", only_us=False)

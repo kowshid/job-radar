@@ -70,6 +70,20 @@ async def read(board: str, web: Web) -> list[Job]:
         items, total = await part(0)
         if on_page and abs(total - on_page) > max(3, on_page * 0.05):
             raise SourceError(f"the page shows {on_page} jobs, but its search has {total}")
+        if web.only_us and total > MOST:
+            named = [clean(item.get("country")) for item in items]
+            for country in dict.fromkeys(["United States of America", "United States", *named]):
+                if "United States" not in country:
+                    continue
+                everywhere, body["selected_fields"] = (
+                    body["selected_fields"],
+                    _ticked(here, shown) | {"country": [country]},
+                )
+                found, number = await part(0)
+                if number and all(clean(item.get("country")) == country for item in found):
+                    items, total = found, number
+                    break
+                body["selected_fields"] = everywhere  # the site calls it something else
         days = [utc_day(item.get("postedDate")) for item in items]
         newest_first = all(days) and days == sorted(days, reverse=True)
         if total > len(items) and not newest_first:

@@ -1,4 +1,4 @@
-"""The commands. Run `python -m jobradar --help` to see them."""
+"""The commands. Run `./radar --help` to see them."""
 
 from __future__ import annotations
 
@@ -6,27 +6,29 @@ import argparse
 import asyncio
 import os
 import sys
-from datetime import timedelta
+from getpass import getpass
 from pathlib import Path
 
-from . import adding, clock, config, issues, links, mailer, publish, record, render
-from .collect import collect
+from . import clock, config, files, links, lists, mailer, people, record, render
+from .collect import collect, look
 from .mailer import Mailbox, MailError
-from .match import place_matches, title_matches
+from .match import title_matches
 from .models import SourceError
+from .places import in_the_us
+from .reading import read_link
 from .sending import NoReport, send_reports
-from .sources import SOURCES
-from .store import Store
+from .sources import SOURCES, UNKNOWN
+from .store import Status, Store
 from .text import count
 from .web import Web
 
-LINKS, CONFIG, DATA = Path("links.csv"), Path("config.yml"), Path("data")
-PAGE, SITE = Path("page"), Path("site")
 SEEN = Path("check.zip")
+ERRORS = (config.ConfigError, lists.ListError, MailError, NoReport, people.PeopleError, SourceError)
 
 
 def main(arguments: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m jobradar", description="Emails you new jobs from career pages.")
+    parser = argparse.ArgumentParser(prog="./radar", description="Emails you new jobs from career pages.")
+    parser.set_defaults(store=Store(Path(os.environ.get("JOBRADAR_DATA", "data"))))
     commands = parser.add_subparsers(required=True, metavar="command")
 
     def command(name: str, run, about: str) -> argparse.ArgumentParser:
@@ -34,80 +36,88 @@ def main(arguments: list[str] | None = None) -> int:
         sub.set_defaults(run=run)
         return sub
 
-    trying = command("check", check, "Try links and show the jobs on them. The list stays as it is.")
+    trying = command("check", check, "Try links and show the jobs on them. No list changes.")
     trying.add_argument("link", nargs="+")
     trying.add_argument("--save", action="store_true", help=f"also save the pages in {SEEN}, to see why one goes wrong")
-    command("add", add, "Add links to links.csv. Without a link, paste a list and press Ctrl-D.").add_argument(
-        "link", nargs="*"
+
+    adding = command("add", add, "Add companies to a list. Without a link, paste them and press Ctrl-D.")
+    adding.add_argument("link", nargs="*")
+    adding.add_argument("--list", required=True, metavar="NAME", help="for example michigan")
+    removing = command("remove", remove, "Take a company off a list.")
+    removing.add_argument("company", nargs="+", help="its name or its link")
+    removing.add_argument("--list", required=True, metavar="NAME")
+    command("list", show, "Show the companies on every list and how they are doing.")
+
+    command("look", run_look, "Read the links that were never read before.")
+    command("collect", run_collect, "Read every link and write today's reports.").add_argument(
+        "--force", action="store_true", help="read again even if today's reports exist"
     )
-    command("remove", remove, "Take a company off the list.").add_argument(
-        "company", nargs="+", help="its name or its link"
+    command(
+        "preview", preview, "Write the last report of a list to preview.html, so you can see the email."
+    ).add_argument("--list", metavar="NAME", default="")
+    command("send", send, "Send the emails that are due.").add_argument(
+        "--test", action="store_true", help="only send a short test email to every subscriber"
     )
-    command("list", show, "Show the companies on the list and how they are doing.")
-    command("collect", run_collect, "Read every link and write today's report.").add_argument(
-        "--force", action="store_true", help="read again even if today's report exists"
+
+    command("gmail", gmail, "Save the Gmail account that sends the emails, and try it.")
+    login = command("user", user, "Let somebody log in on the website, or give them a new password.")
+    login.add_argument("email")
+    login.add_argument("--remove", action="store_true", help="take the login away")
+    command("serve", serve, "Show the website on this computer, to try it.").add_argument(
+        "--port", type=int, default=8000
     )
-    command("preview", preview, "Write the last report to preview.html, so you can see the email.")
-    command("send", send, "Send the reports that are due. Waits up to 15 minutes for midnight UTC.").add_argument(
-        "--test", action="store_true", help="only send a short test email, right now"
-    )
-    command("page", build_page, "Build the web page in the site folder.")
-    for name, run, about in (
-        ("issues-read", issues_read, "Used by GitHub: add and remove what the open forms ask for."),
-        ("issues-reply", issues_reply, "Used by GitHub: answer the forms and close them."),
-    ):
-        command(name, run, about).add_argument("results", type=Path)
 
     options = parser.parse_args(arguments)
     try:
         return options.run(options) or 0
-    except (config.ConfigError, MailError, NoReport, SourceError) as error:
+    except ERRORS as error:
         print(error, file=sys.stderr)
         return 1
 
 
+# Links and lists
+
+
 def check(options: argparse.Namespace) -> int:
-    settings = config.load(CONFIG)
+    settings = config.load(options.store.config_file)
     requests = links.parse("\n".join(options.link))
 
-    async def look(request: links.Request, web: Web) -> tuple[adding.Found | None, str]:
-        """What the link is read as, with its jobs, and what went wrong."""
-        found = adding.Found(request.system, request.board) if request.system else None
+    async def read(link: links.Link, web: Web):
+        """The jobs on it, or what went wrong."""
         try:
-            found = found or await adding.detect(request.url, web)
-            if found.jobs is None:
-                found.jobs = await SOURCES[found.system].read(found.board or request.url, web)
+            return await read_link(link, web), ""
         except SourceError as error:
-            return found, str(error)
-        return found, ""
+            return [], str(error)
 
     async def run() -> int:
         failed = 0
-        async with Web() as web:
-            looking = [asyncio.create_task(look(request, web)) for request in requests]
-            for request, task in zip(requests, looking, strict=True):
-                print(f"\n{request.url}", flush=True)
-                found, problem = await task
-                if found:
-                    print(f"  Read as:   {SOURCES[found.system].NAME}" + (f" ({found.board})" if found.board else ""))
+        async with Web(only_us=settings.only_us) as web:
+            asked = [links.Link(one.url, one.company, one.system or UNKNOWN, one.board) for one in requests]
+            reading = [asyncio.create_task(read(link, web)) for link in asked]
+            for link, task in zip(asked, reading, strict=True):
+                print(f"\n{link.url}", flush=True)
+                jobs, problem = await task
+                if link.system != UNKNOWN:
+                    print(f"  Read as:   {SOURCES[link.system].NAME}" + (f" ({link.board})" if link.board else ""))
                 if problem:
                     print(f"  Problem:   {problem}")
                     failed += 1
                     continue
-                jobs = found.jobs
-                newest = max((job.posted for job in jobs if job.posted), default=None)
-                wanted = [job for job in jobs if title_matches(job, settings) and place_matches(job, settings)]
-                total = getattr(jobs, "total", len(jobs))
+                total, here = getattr(jobs, "total", len(jobs)), in_the_us(jobs) if settings.only_us else jobs
+                newest = max((job.posted for job in here if job.posted), default=None)
+                wanted = [job for job in here if title_matches(job, settings)]
                 print(f"  Open jobs: {total:,}" + (f", the newest {len(jobs):,} are read" if total > len(jobs) else ""))
+                if len(here) < len(jobs):
+                    print(f"  Abroad:    {len(jobs) - len(here):,}, and these are left out")
                 print(f"  Newest:    {newest or 'the list shows no dates'}")
                 print(f"  Matching:  {len(wanted):,}")
-                for job in (wanted or jobs)[:15]:
+                for job in (wanted or here)[:15]:
                     print(f"    {job.title}{' - ' + job.place if job.place else ''}")
-                if len(wanted or jobs) > 15:
-                    print(f"    and {len(wanted or jobs) - 15} more")
+                if len(wanted or here) > 15:
+                    print(f"    and {len(wanted or here) - 15} more")
             if options.save:
                 print("\nSaving the pages", flush=True)
-                await record.save([request.url for request in requests], web, SEEN)
+                await record.save([link.url for link in asked], web, SEEN)
                 print(f"They are in {SEEN.resolve()}")
         return 1 if failed else 0
 
@@ -115,143 +125,178 @@ def check(options: argparse.Namespace) -> int:
 
 
 def add(options: argparse.Namespace) -> int:
-    text = "\n".join(options.link) if options.link else sys.stdin.read()
-
-    async def run() -> list[adding.Outcome]:
-        known = links.load(LINKS)
-        async with Web() as web:
-            requests = links.parse(text)
-            if len(requests) > 5:
-                print(
-                    f"Trying {len(requests)} links. Some need a minute, because they are opened in Chrome.\n",
-                    flush=True,
-                )
-            outcomes = await adding.add(
-                requests,
-                known,
-                clock.now().date(),
-                web,
-                lambda outcome: print(f"{outcome.url}\n  {outcome.message}", flush=True),
-            )
-        links.save(LINKS, known)
-        return outcomes
-
-    outcomes = asyncio.run(run())
-    if not outcomes:
+    requests = links.parse("\n".join(options.link) if options.link else sys.stdin.read())
+    if not requests:
         print("I found no links in that.")
-    elif len(outcomes) > 5:
-        added = sum(outcome.added for outcome in outcomes)
-        known = sum(outcome.link is not None and not outcome.added for outcome in outcomes)
-        others = [outcome for outcome in outcomes if not outcome.link or (outcome.added and not outcome.readable)]
-        print(f"\nAdded {added} of {len(outcomes)} links." + (f" {known} were on the list already." if known else ""))
-        if others:
-            print("Have a look at these:")
-        for outcome in others:
-            print(f"  {outcome.url}\n    {outcome.message}")
-    return 0 if any(outcome.added for outcome in outcomes) else 1
+        return 1
+    folder = options.store.lists_folder
+    with files.alone(folder):
+        try:
+            name = _list(options)
+        except lists.ListError:
+            name = lists.create(folder, options.list)
+        new = lists.add(folder, name, requests)
+    known = len(requests) - len(new)
+    print(f"Added {len(new)} to {lists.title(name)}." + (f" {known} were on it already." if known else ""), flush=True)
+    return run_look(options) if new else 0
+
+
+def _list(options: argparse.Namespace) -> str:
+    """The name of the list that somebody typed, however they wrote it."""
+    names = lists.names(options.store.lists_folder)
+    if same := [name for name in names if lists.title(name).casefold() == lists.title(options.list).casefold()]:
+        return same[0]
+    there = ", ".join(names) or "none yet"
+    raise lists.ListError(f"There is no list called {options.list}. These are there: {there}.")
 
 
 def remove(options: argparse.Namespace) -> int:
-    known = links.load(LINKS)
-    before = len(known)
-    print(links.remove(known, " ".join(options.company)))
-    if len(known) == before:
+    name, wanted = _list(options), " ".join(options.company).strip()
+    on_list = options.store.links(name)
+    found = [
+        link
+        for link in on_list
+        if wanted.casefold() == link.name.casefold() or links.key(wanted) == links.key(link.url)
+    ]
+    if len(found) != 1:
+        if found:
+            print(f"{len(found)} companies on {lists.title(name)} have this name. Use the link instead.")
+        else:
+            similar = [link.name for link in on_list if wanted.casefold() in link.name.casefold()][:5]
+            hint = f" Do you mean {' or '.join(similar)}?" if similar else ""
+            print(f"No company on {lists.title(name)} has this name or link.{hint}")
         return 1
-    links.save(LINKS, known)
+    with files.alone(options.store.lists_folder):
+        lists.remove(options.store.lists_folder, name, found[0].url)
+    print(f"Removed {found[0].name} from {lists.title(name)}.")
     return 0
 
 
 def show(options: argparse.Namespace) -> int:
-    known, status = links.load(LINKS), Store(DATA).load_status()
-    for link in known:
-        state = status.get(link.id)
-        if not state:
-            note = "not read yet"
-        elif state.problem:
-            note = f"could not check: {state.problem}"
-        else:
-            note = f"{count(state.open_jobs, 'open job')}, last new job {state.last_new or 'not seen yet'}"
-        print(f"{link.company[:32]:<33}{link.system:<17}{note}")
-    print(f"\n{len(known)} on the list")
+    status = options.store.load_status()
+    for name, on_list in options.store.all_links().items():
+        print(f"{lists.title(name)}, {len(on_list)} companies")
+        for link in on_list:
+            print(f"  {link.name[:32]:<33}{link.system:<17}{_note(status.get(link.id))}")
+    return 0
+
+
+def _note(state: Status | None) -> str:
+    if not state:
+        return "not read yet"
+    if state.problem:
+        return f"could not check: {state.problem}"
+    return f"{count(state.open_jobs or 0, 'open job')}, last new job {state.last_new or 'not seen yet'}"
+
+
+# The nightly run
+
+
+def _only_run(store: Store):
+    return files.alone(store.folder, "reading", "Career pages are being read right now. Waiting until that is done.")
+
+
+def run_look(options: argparse.Namespace) -> int:
+    store, settings = options.store, config.load(options.store.config_file)
+
+    def tell(link: links.Link, state: Status) -> None:
+        how = SOURCES[link.system].NAME if link.system in SOURCES else "unknown"
+        said = f"could not check: {state.problem}" if state.problem else count(state.open_jobs or 0, "open job")
+        print(f"{link.name} ({how}): {said}", flush=True)
+
+    async def run() -> None:
+        async with Web(only_us=settings.only_us) as web:
+            await look(store.all_links(), settings, store, web, tell)
+
+    with _only_run(store):
+        asyncio.run(run())
     return 0
 
 
 def run_collect(options: argparse.Namespace) -> int:
-    store, day = Store(DATA), clock.report_day(clock.now())
-    report = store.load_report(day)
-    if report and not options.force:
-        print(f"The report for {day} is already there.")
-    else:
-        settings, known = config.load(CONFIG), links.load(LINKS)
-        print(f"Reading {count(len(known), 'link')}. A hundred links take 10 minutes or more.", flush=True)
+    store, day = options.store, clock.report_day(clock.now())
+    with _only_run(store):
+        all_links = {name: on_list for name, on_list in store.all_links().items() if on_list}
+        if not all_links:
+            print("There are no companies yet. Add some on the website.")
+            return 0
+        if all(store.load_report(name, day) for name in all_links) and not options.force:
+            print(f"The reports for {day} are already there.")
+        else:
+            settings = config.load(store.config_file)
+            number = len({links.key(link.url) for on_list in all_links.values() for link in on_list})
+            print(f"Reading {count(number, 'link')}. A hundred links take 10 minutes or more.", flush=True)
 
-        async def run() -> dict:
-            async with Web() as web:
-                result = await collect(known, settings, store, day, web)
-                print(f"Read {count(len(known), 'link')} with {count(web.requests.total(), 'request')}.")
-                return result
+            async def run() -> dict[str, dict]:
+                async with Web(only_us=settings.only_us) as web:
+                    reports = await collect(all_links, settings, store, day, web)
+                    print(f"Read {count(number, 'link')} with {count(web.requests.total(), 'request')}.")
+                    return reports
 
-        report = asyncio.run(run())
-        summary = render.text(report)
-        print(summary)
-        _tell_github("GITHUB_STEP_SUMMARY", f"```\n{summary}```\n")
-
-    # Too late for the midnight email? Then GitHub should send it as soon as this run ends.
-    late = not report["done"] and clock.now() >= clock.send_time(day) - timedelta(minutes=5)
-    _tell_github("GITHUB_OUTPUT", f"late={str(late).lower()}\n")
+            for report in asyncio.run(run()).values():
+                print(f"\n{render.text(report)}")
+    if clock.now() >= clock.send_time(day):  # this is a late run, so the emails don't have to wait
+        return send(argparse.Namespace(store=store, test=False))
     return 0
-
-
-def _tell_github(variable: str, text: str) -> None:
-    if path := os.environ.get(variable):
-        with open(path, "a", encoding="utf-8") as file:
-            file.write(text)
 
 
 def preview(options: argparse.Namespace) -> int:
-    reports = Store(DATA).reports()
-    if not reports:
-        print("There is no report yet. Run: python -m jobradar collect")
+    name = _list(options) if options.list else next(iter(lists.names(options.store.lists_folder)), "")
+    nights = options.store.nights(name)
+    if not nights:
+        print("There is no report yet. Run: ./radar collect")
         return 1
-    page = Path("preview.html")
-    page.write_text(render.html(reports[-1]), encoding="utf-8")
-    print(f"Subject: {render.subject(reports[-1])}\nSaved the email as {page.resolve()}")
-    return 0
-
-
-def build_page(options: argparse.Namespace) -> int:
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    publish.build(PAGE, SITE, links.load(LINKS), Store(DATA), config.load(CONFIG).quiet_days, repo)
-    print(f"Built the page. To look at it, run this and open http://localhost:8000:\n  python -m http.server -d {SITE}")
+    report, page = options.store.load_report(name, nights[-1]), Path("preview.html")
+    page.write_text(render.html(report), encoding="utf-8")
+    print(f"Subject: {render.subject(report)}\nSaved the email as {page.resolve()}")
     return 0
 
 
 def send(options: argparse.Namespace) -> int:
-    subscribers = mailer.subscribers()
-    if "GITHUB_ACTIONS" in os.environ:
-        # Everybody can read the log. From here on GitHub shows *** there instead of an address, whatever goes wrong.
-        for address in subscribers:
-            print(f"::add-mask::{address}", flush=True)
+    store, account = options.store, options.store.private / "gmail.txt"
+    subscribers = mailer.subscribers(store.subscribers_file)
     if options.test:
-        with Mailbox.from_environment() as mailbox:
+        with Mailbox.from_file(account) as mailbox:
             for address in subscribers:
                 mailbox.send(mailbox.test_message(address))
         print(f"Sent a test email to {count(len(subscribers), 'subscriber')}.")
         return 0
-    for line in send_reports(Store(DATA), subscribers, Mailbox.from_environment):
-        print(line)
+    with _only_run(store):  # wait until the nightly run is done
+        for line in send_reports(store, subscribers, lambda: Mailbox.from_file(account)):
+            print(line)
     return 0
 
 
-def issues_read(options: argparse.Namespace) -> int:
-    async def run() -> None:
-        async with Web() as web:
-            await issues.read_forms(issues.GitHub(), LINKS, options.results, clock.now().date(), web)
+# The server
 
-    asyncio.run(run())
+
+def gmail(options: argparse.Namespace) -> int:
+    address = input("Gmail address: ").strip()
+    password = getpass("App password (you don't see it while you type): ")
+    with Mailbox(address, "".join(password.split())) as mailbox:
+        mailbox.send(mailbox.test_message(address))
+    files.write(options.store.private / "gmail.txt", f"{address}\n{password}\n", private=True)
+    print(f"It works. There is a test email in the inbox of {address}.")
     return 0
 
 
-def issues_reply(options: argparse.Namespace) -> int:
-    issues.reply(issues.GitHub(), options.results)
+def user(options: argparse.Namespace) -> int:
+    path = options.store.private / "users.txt"
+    if options.remove:
+        people.remove(path, options.email)
+        print(f"{options.email} can't log in any more.")
+        return 0
+    password = getpass("Password (you don't see it while you type): ")
+    if password != getpass("The same password again: "):
+        raise people.PeopleError("The two passwords are not the same. Nothing changed.")
+    people.add(path, options.email, password)
+    print(f"{options.email} can log in now.")
+    return 0
+
+
+def serve(options: argparse.Namespace) -> int:
+    from .website import create  # only here, because the nightly run doesn't need it
+
+    print(f"Open http://localhost:{options.port} and press Ctrl-C to stop.", flush=True)
+    create(options.store.folder, secure=False).run(port=options.port, threaded=True)
     return 0
